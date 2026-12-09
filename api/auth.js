@@ -1,7 +1,7 @@
 'use strict';
 const {createHash,randomUUID}=require('node:crypto');
 const {normalizeEmail,validPassword,hashPassword,verifyPassword,randomToken,tokenHash}=require('../lib/auth-crypto.cjs');
-const {readyStore,currentSession,userCompanies,sessionCookie,cookieToken,usersEnabled}=(()=>{
+const {readyStore,currentSession,userCompanies,sessionCookie,logoutCookies,cookieTokens,usersEnabled}=(()=>{
   const store=require('../lib/auth-store.cjs'),session=require('../lib/auth-session.cjs');
   return {...store,...session};
 })();
@@ -48,12 +48,13 @@ module.exports=async function handler(req,res){
       const token=randomToken(),expiresAt=new Date(Date.now()+12*60*60*1000).toISOString();
       await sql`INSERT INTO cashflow_sessions (token_hash,user_id,company_id,session_version,expires_at)
         VALUES (${tokenHash(token)},${user.id},${companyId},${user.session_version},${expiresAt})`;
-      res.setHeader('Set-Cookie',sessionCookie(token,req,12*60*60));
+      res.setHeader('Set-Cookie',sessionCookie(token,req,12*60*60,body.embedded===true));
       return res.status(200).json({mode:'users',authenticated:true,user:{id:user.id,name:user.name,email:user.email,role:user.role},companies,company:companies.length===1?companies[0]:null,recoveryAvailable:recoveryAvailable()});
     }
     if(action==='logout'){
-      const token=cookieToken(req);if(token){const sql=await readyStore();await sql`UPDATE cashflow_sessions SET revoked_at=now() WHERE token_hash=${tokenHash(token)}`}
-      res.setHeader('Set-Cookie',sessionCookie('',req,0));return res.status(200).json({authenticated:false});
+      const tokens=cookieTokens(req);
+      if(tokens.length){const sql=await readyStore();for(const token of tokens)await sql`UPDATE cashflow_sessions SET revoked_at=now() WHERE token_hash=${tokenHash(token)}`}
+      res.setHeader('Set-Cookie',logoutCookies(req,body.embedded===true));return res.status(200).json({authenticated:false});
     }
     if(action==='select-company'){
       const session=await currentSession(req);if(!session)return res.status(401).json({error:'Iniciá sesión para continuar.'});

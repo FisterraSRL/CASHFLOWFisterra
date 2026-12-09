@@ -380,6 +380,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
     </form>
     <div id="authCompanyGate" hidden><div id="authCompanyPicker"><label for="authCompanySelect">Empresa</label><select id="authCompanySelect"></select><div class="workspace-gate-actions"><button class="btn pri" id="authChooseCompany" type="button">Entrar</button><button class="btn" id="authCompanyLogout" type="button">Cerrar sesión</button></div></div><div id="authAdminGate"></div></div>
     <div id="authGateMessage" class="auth-message" role="status" hidden></div>
+    <div class="workspace-gate-actions" id="authEmbeddedHelp" hidden><a class="btn" href="/" target="_blank" rel="noopener noreferrer">Abrir Cashflow en una pestaña nueva</a></div>
     <div id="workspaceFirstUse" hidden>
       <p>Esta instalación todavía no tiene datos compartidos. Elegí cómo iniciarla:</p>
       <div class="workspace-gate-actions"><button class="btn pri" id="workspaceImport" type="button">Importar datos de este navegador</button><button class="btn" id="workspaceEmpty" type="button">Comenzar sin datos</button></div>
@@ -391,7 +392,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.39">v1.0.39</span>
+    <span class="app-version" aria-label="Versión 1.0.40">v1.0.40</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -460,7 +461,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.39</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.40</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -653,29 +654,36 @@ async function flushWorkspaceSave(){
 function showWorkspaceGate(message,view){
   document.body.className='workspace-locked';$('#workspaceGateText').textContent=message;
   $('#workspaceGateForm').hidden=view!=='key';$('#workspaceFirstUse').hidden=view!=='first';$('#workspaceRetry').hidden=view!=='retry';
-  for(const id of ['authLoginForm','authRecoveryForm','authResetForm','authCompanyGate'])$('#'+id).hidden=true;
+  for(const id of ['authLoginForm','authRecoveryForm','authResetForm','authCompanyGate','authEmbeddedHelp'])$('#'+id).hidden=true;
   if(view==='key')$('#workspaceKeyInput').focus();
 }
 function showAuthGate(view,message=''){
   const adminCompany=view==='company'&&AUTH.user?.role==='admin';document.body.className=adminCompany?'workspace-locked workspace-admin-gate':'workspace-locked';$('#workspaceGateText').textContent=view==='login'?'Ingresá con tu usuario y contraseña.':view==='company'?adminCompany?'Administrá los usuarios y sus empresas. Para abrir el cashflow, elegí una empresa asignada.':'Elegí la empresa con la que vas a trabajar.':view==='reset'?'Ingresá una contraseña nueva.':'Ingresá tu email para solicitar un enlace.';
   for(const id of ['workspaceGateForm','workspaceFirstUse','workspaceRetry','authLoginForm','authRecoveryForm','authResetForm','authCompanyGate'])$('#'+id).hidden=true;
   $('#'+({login:'authLoginForm',recovery:'authRecoveryForm',reset:'authResetForm',company:'authCompanyGate'}[view])).hidden=false;
+  $('#authEmbeddedHelp').hidden=!(view==='login'&&window.self!==window.top);
   const status=$('#authGateMessage');status.hidden=!message;status.textContent=message;
   if(view==='company'){$('#authCompanySelect').innerHTML=AUTH.companies.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.code)})</option>`).join('');$('#authChooseCompany').disabled=!AUTH.companies.length;const noCompany=adminCompany&&!AUTH.companies.length;$('#authCompanyPicker').classList.toggle('no-company',noCompany);$('#authCompanyPicker label').hidden=noCompany;$('#authCompanySelect').hidden=noCompany;$('#authChooseCompany').hidden=noCompany;if(adminCompany)renderUsers($('#authAdminGate'))}
   if(view==='login')$('#authEmail').focus();
 }
 async function authRequest(body){
+  if(window.self!==window.top&&(body.action==='login'||body.action==='logout'))body={...body,embedded:true};
   const response=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),cache:'no-store'});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo completar la solicitud.');return data;
 }
-async function loadAuth(){
+async function loadAuth(afterLogin=false){
   if(location.protocol==='file:'){AUTH.mode='legacy';return loadWorkspace()}
   try{
     const response=await fetch('/api/auth',{cache:'no-store'});
+    if(!response.ok)throw new Error('No se pudo verificar el acceso. Intentá nuevamente.');
     if(!response.headers.get('content-type')?.includes('application/json')){AUTH.mode='legacy';return loadWorkspace()}
     const data=await response.json();if(data.mode!=='users'){AUTH.mode='legacy';return loadWorkspace()}
     AUTH.mode='users';AUTH.user=data.user||null;AUTH.company=data.company||null;AUTH.companies=data.companies||[];AUTH.recoveryAvailable=!!data.recoveryAvailable;
-    if(!data.authenticated)return showAuthGate(new URLSearchParams(location.search).has('reset')?'reset':'login');
+    if(!data.authenticated){
+      const reset=!afterLogin&&new URLSearchParams(location.search).has('reset');
+      const message=afterLogin?(window.self!==window.top?'El navegador no guardó la sesión dentro de Finnegans. Podés continuar en una pestaña nueva.':'El navegador no guardó la sesión. Revisá que acepte las cookies de Cashflow.'):'';
+      return showAuthGate(reset?'reset':'login',message);
+    }
     if(!AUTH.company)return showAuthGate('company',AUTH.companies.length||AUTH.user?.role==='admin'?'':'No tenés empresas habilitadas. Pedile a un administrador que te asigne una.');
     return loadWorkspace();
   }catch(error){showAuthGate('login',error.message||'No se pudo verificar el acceso.')}
@@ -2134,7 +2142,7 @@ $('#workspaceEmpty').onclick=()=>initializeWorkspace(true);
 $('#workspaceRetry').onclick=loadWorkspace;
 $('#authShowPassword').onclick=()=>{const input=$('#authPassword');input.type=input.type==='password'?'text':'password';$('#authShowPassword').textContent=input.type==='password'?'Mostrar':'Ocultar'};
 $('#authShowNewPassword').onclick=()=>{const input=$('#authNewPassword');input.type=input.type==='password'?'text':'password';$('#authShowNewPassword').textContent=input.type==='password'?'Mostrar':'Ocultar'};
-$('#authLoginForm').onsubmit=async e=>{e.preventDefault();try{const data=await authRequest({action:'login',email:$('#authEmail').value,password:$('#authPassword').value});AUTH.user=data.user;AUTH.company=data.company;AUTH.companies=data.companies;if(!AUTH.company)return showAuthGate('company',AUTH.companies.length||AUTH.user?.role==='admin'?'':'No tenés empresas habilitadas.');loadWorkspace()}catch(error){showAuthGate('login',error.message)}};
+$('#authLoginForm').onsubmit=async e=>{e.preventDefault();try{await authRequest({action:'login',email:$('#authEmail').value,password:$('#authPassword').value});$('#authPassword').value='';await loadAuth(true)}catch(error){showAuthGate('login',error.message)}};
 $('#authForgot').onclick=()=>showAuthGate('recovery',AUTH.recoveryAvailable?'':'La recuperación por correo aún no está configurada. Solicitá ayuda al administrador.');
 document.querySelectorAll('[data-auth-back]').forEach(button=>button.onclick=()=>{history.replaceState({},'',location.pathname);showAuthGate('login')});
 $('#authRecoveryForm').onsubmit=async e=>{e.preventDefault();try{const result=await authRequest({action:'request-reset',email:$('#authRecoveryEmail').value});showAuthGate('recovery',result.message)}catch(error){showAuthGate('recovery',error.message)}};
