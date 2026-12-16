@@ -64,6 +64,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     });
     const grid=pendingPanel.locator('.date-change-grid');
     assert.equal(await grid.locator('tbody tr').count(),41);
+    await page.setViewportSize({width:1280,height:1700});
     const size=await grid.evaluate(el=>({
       actual:el.clientHeight-el.querySelector('thead').offsetHeight,
       expected:el.querySelector('tbody tr').offsetHeight*30,
@@ -75,6 +76,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await sentPanel.locator('.date-change-grid').evaluate(el=>el.scrollTop),0);
     await pending.click();
     assert.equal(await grid.evaluate(el=>el.scrollTop),160);
+    await page.setViewportSize({width:1280,height:850});
+    await page.evaluate(()=>{
+      for(let i=17;i<40;i++)delete S.dateChanges['PRV|'+(1500000+i)];
+      renderDat();
+    });
+    assert.equal(await grid.locator('tbody tr').count(),18);
+    assert.equal(await grid.evaluate(el=>getComputedStyle(el).overflowY),'scroll');
+    assert.equal(await grid.evaluate(el=>el.scrollHeight>el.clientHeight),true);
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({manualOnly:true,exactConfirmationRequired:true,failedChangeRetained:true,sentDateSurvivesRefresh:true,newChangeRequeues:true,noPageErrors:true}));
   }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}

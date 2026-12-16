@@ -218,7 +218,7 @@ th:first-child{background:var(--panel2);z-index:2}
 .date-change-tabs{margin-bottom:10px}
 .date-change-tabs button[aria-selected="true"]{background:var(--fs-gradient-navy-solid);color:var(--accent-ink)}
 .date-change-tabs button:focus-visible{outline-offset:-3px}
-.date-change-grid{--row-height:36px;max-height:calc(31 * var(--row-height) + 2px);overflow:auto;overscroll-behavior:contain}
+.date-change-grid{--row-height:36px;max-height:min(70vh,calc(31 * var(--row-height) + 2px));overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;overscroll-behavior:contain}
 .date-change-grid th,.date-change-grid td{height:var(--row-height);padding-block:3px}
 .date-change-grid td:first-child{position:static;min-width:auto}
 .date-change-grid th:first-child{left:auto;min-width:auto}
@@ -226,7 +226,6 @@ th:first-child{background:var(--panel2);z-index:2}
 .date-change-grid .btn{padding:4px 10px}
 .date-change-results{margin:0 0 10px}
 .date-change-results ul{max-height:12rem;overflow:auto}
-@media(max-width:700px){.date-change-grid{max-height:min(70vh,calc(31 * var(--row-height) + 2px))}}
 tr.sec td{font-weight:700;background:var(--accent-soft)} tr.sec td:first-child{background:var(--accent-soft)}
 tr.tot td{font-weight:700} tr.saldo td{font-weight:700;border-top:2px solid var(--ink2)}
 tr.saldo td{background:var(--brand);color:#fff;border-top-color:var(--brand)}
@@ -399,7 +398,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.47">v1.0.47</span>
+    <span class="app-version" aria-label="Versión 1.0.48">v1.0.48</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -469,7 +468,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.47</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.48</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>

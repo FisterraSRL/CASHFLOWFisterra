@@ -157,7 +157,7 @@ th:first-child{background:var(--panel2);z-index:2}
 .date-change-tabs{margin-bottom:10px}
 .date-change-tabs button[aria-selected="true"]{background:var(--fs-gradient-navy-solid);color:var(--accent-ink)}
 .date-change-tabs button:focus-visible{outline-offset:-3px}
-.date-change-grid{--row-height:36px;max-height:calc(31 * var(--row-height) + 2px);overflow:auto;overscroll-behavior:contain}
+.date-change-grid{--row-height:36px;max-height:min(70vh,calc(31 * var(--row-height) + 2px));overflow-x:auto;overflow-y:scroll;scrollbar-gutter:stable;overscroll-behavior:contain}
 .date-change-grid th,.date-change-grid td{height:var(--row-height);padding-block:3px}
 .date-change-grid td:first-child{position:static;min-width:auto}
 .date-change-grid th:first-child{left:auto;min-width:auto}
@@ -165,7 +165,6 @@ th:first-child{background:var(--panel2);z-index:2}
 .date-change-grid .btn{padding:4px 10px}
 .date-change-results{margin:0 0 10px}
 .date-change-results ul{max-height:12rem;overflow:auto}
-@media(max-width:700px){.date-change-grid{max-height:min(70vh,calc(31 * var(--row-height) + 2px))}}
 tr.sec td{font-weight:700;background:var(--accent-soft)} tr.sec td:first-child{background:var(--accent-soft)}
 tr.tot td{font-weight:700} tr.saldo td{font-weight:700;border-top:2px solid var(--ink2)}
 tr.saldo td{background:var(--brand);color:#fff;border-top-color:var(--brand)}
@@ -338,7 +337,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.47">v1.0.47</span>
+    <span class="app-version" aria-label="Versión 1.0.48">v1.0.48</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
