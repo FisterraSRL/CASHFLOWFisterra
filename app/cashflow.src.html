@@ -326,7 +326,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.45">v1.0.45</span>
+    <span class="app-version" aria-label="Versión 1.0.46">v1.0.46</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -848,7 +848,20 @@ function recordDateChange(raw,f){if(!canMoveDate(raw))return;S.dateChanges=S.dat
   if(date===raw.f&&!lastSentDate){delete S.dateChanges[key];return}
   S.dateChanges[key]={source:raw.s,asientoItemId:raw.asientoItemId,transaccionId:raw.transaccionId??null,company:raw.company||'',organization:raw.p||'',document:raw.comprobante||raw.doc||'',originalDate:raw.f,date,changedAt:new Date().toISOString(),...(lastSentDate?{lastSentDate}:{}),status:lastSentDate===date?'sent':'pending',...(lastSentDate===date&&previous?.sentAt?{sentAt:previous.sentAt}:{})}}
 function ensureDateChanges(){S.dateChanges=S.dateChanges||{};for(const[id,f]of Object.entries(S.ovr||{})){const raw=rawOf(id);if(canMoveDate(raw)&&f&&f!==raw.f&&!S.dateChanges[dateChangeKey(raw)])recordDateChange(raw,f)}}
-function setDate(id,f){const raw=rawOf(id);if(!canMoveDate(raw))return;S.ovr=S.ovr||{};if(f&&raw.f!==f)S.ovr[id]=f;else delete S.ovr[id];recordDateChange(raw,f);save();const d=DR;renderAll();
+function applyDateChanges(pairs){
+  let applied=false;
+  S.ovr=S.ovr||{};
+  for(const [id,date] of pairs){
+    const raw=rawOf(id);
+    if(!canMoveDate(raw))continue;
+    if(date&&date!==raw.f)S.ovr[id]=date;else delete S.ovr[id];
+    recordDateChange(raw,date);
+    applied=true;
+  }
+  if(applied){FLOW_SELECTED.clear();save();renderAll()}
+  return applied;
+}
+function setDate(id,f){const d=DR;if(!applyDateChanges([[id,f]]))return;
   if(d){const it=allMovs().filter(r=>d.ids.has(r.id)&&(!d.options.month||r.f.startsWith(d.options.month+'-')));const b=$('#drawerHost .body'),st=b?b.scrollTop:0;openDrawer(d.title,it,d.sub,d.options);const b2=$('#drawerHost .body');if(b2)b2.scrollTop=st}}
 document.addEventListener('change',e=>{const t=e.target;if(t.classList&&t.classList.contains('dch2'))setDate(t.dataset.id,t.value||null)});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rsd]');if(b)setDate(b.dataset.rsd,null)});
@@ -1049,7 +1062,6 @@ function renderFlu(){
   v.querySelectorAll('td.clk[data-cat]').forEach(td=>{const go=()=>{const o=F.rows[td.dataset.cat][td.dataset.c];openDrawer(td.dataset.cat+' · '+hdr(td.dataset.c),o.items,'')};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=orgRows[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·')};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const {cat:c}=categoryRows[+b.dataset.tg];S.exp[c]=b.getAttribute('aria-expanded')!=='true';saveView();renderFlu()});
-  const setOvr=(pairs)=>{S.ovr=S.ovr||{};for(const[id,f]of pairs){const raw=rawOf(id);if(!canMoveDate(raw))continue;if(f&&raw.f!==f)S.ovr[id]=f;else delete S.ovr[id];recordDateChange(raw,f)}save();renderAll()};
   const docsOf=i=>documents(orgRows[+i].o);
   const selectedEditableDocs=i=>docsOf(i).filter(row=>FLOW_SELECTED.has(row.id)&&canMoveDate(row));
   const updateSelection=()=>{
@@ -1071,15 +1083,15 @@ function renderFlu(){
   $('#flowExcludeDocs').onclick=()=>{const rows=selectedRows();FLOW_SELECTED.clear();excludeDocuments(rows);$('#excludedDocumentsTab').focus()};
   $('#flowClearSelection').onclick=()=>{FLOW_SELECTED.clear();updateSelection()};
   updateSelection();
-  v.querySelectorAll('input.dch[data-id]').forEach(e=>e.onchange=()=>{setOvr([[e.dataset.id,e.value||null]])});
+  v.querySelectorAll('input.dch[data-id]').forEach(e=>e.onchange=()=>{applyDateChanges([[e.dataset.id,e.value||null]])});
   v.querySelectorAll('input.dch[data-all]').forEach(input=>input.onchange=()=>{
     const rows=selectedEditableDocs(input.dataset.all);
-    if(input.value&&rows.length)setOvr(rows.map(row=>[row.id,input.value]));
+    if(input.value&&rows.length)applyDateChanges(rows.map(row=>[row.id,input.value]));
   });
-  v.querySelectorAll('[data-rs1]').forEach(b=>b.onclick=()=>setOvr([[b.dataset.rs1,null]]));
+  v.querySelectorAll('[data-rs1]').forEach(b=>b.onclick=()=>applyDateChanges([[b.dataset.rs1,null]]));
   v.querySelectorAll('[data-rsa]').forEach(button=>button.onclick=()=>{
     const rows=selectedEditableDocs(button.dataset.rsa).filter(row=>row.fo0);
-    if(rows.length)setOvr(rows.map(row=>[row.id,null]));
+    if(rows.length)applyDateChanges(rows.map(row=>[row.id,null]));
   });
   v.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const k=orgRows[+b.dataset.to].k;S.expO[k]=!S.expO[k];saveView();renderFlu()});
   const selectDocuments=(rows,checked)=>{
@@ -1924,7 +1936,7 @@ function renderAll(){
   const ex=Object.entries(S.data).filter(([k,d])=>d.rows.some(r=>r.ej)).map(([k])=>SRC[k].n);
   const no=Object.keys(S.ovr||{}).length;
   $('#exBanner').innerHTML=(ex.length?`<div class="banner"><span class="chip ej">Ejemplo</span><span>Hay datos de ejemplo cargados en: <b>${ex.join(', ')}</b>. No son cifras reales; quitalos en Datos y fuentes antes de usar el flujo.</span></div>`:'')+(no?`<div class="banner"><span class="chip">Escenario</span><span>${no===1?'1 vencimiento reprogramado':no+' vencimientos reprogramados'}. Se reflejan en el flujo, el resumen y el calendario.</span><button class="btn" id="bOvr">Volver a las fechas originales</button></div>`:'');
-  if($('#bOvr'))$('#bOvr').onclick=()=>{for(const d of Object.values(S.data))for(const r of d.rows||[])if(canMoveDate(r)&&S.ovr?.[r.id])recordDateChange(r,null);S.ovr={};save();renderAll()};
+  if($('#bOvr'))$('#bOvr').onclick=()=>{for(const d of Object.values(S.data))for(const r of d.rows||[])if(canMoveDate(r)&&S.ovr?.[r.id])recordDateChange(r,null);S.ovr={};FLOW_SELECTED.clear();save();renderAll()};
   const health=sourceHealth();
   $('#sourceBanner').innerHTML=health.issues.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>La proyección puede estar incompleta o mezclar datos de distintas fechas. ${health.issues.length} observación${health.issues.length===1?'':'es'} en las fuentes principales.</span><button type="button" class="btn" id="sourceDetails">Ver estado de los datos</button></div>`:'';
   if($('#sourceDetails'))$('#sourceDetails').onclick=()=>setTab('dat');

@@ -48,8 +48,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.deepEqual(await page.evaluate(()=>({...S.ovr})),{'CLI-with-id':'2026-11-25','CLI-second-id':'2026-11-25'});
     assert.equal(await page.locator('#v-flu input[data-id="CLI-third-id"]').inputValue(),'2026-11-20');
     assert.equal(await page.locator('#v-flu input[data-id="PRV-with-id"]').inputValue(),'2026-11-20');
-    await first.uncheck();
+    assert.equal(await page.locator('#v-flu input[data-doc-select]:checked, #v-flu input[data-ok]:checked').count(),0);
+    assert.equal(await bulk.isDisabled(),true);
+    await second.check();
     await page.getByRole('button',{name:'Restablecer seleccionados',exact:true}).click();
+    assert.equal(await second.isChecked(),false);
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id']);
     await page.evaluate(()=>{
       setDate('CLI-without-id','2026-11-26');
@@ -58,13 +61,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     });
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id']);
     await page.locator('[data-t=ven]').click();
-    await page.evaluate(()=>openDrawer('Prueba',allMovs(),''));
+    await page.evaluate(()=>openDrawer('Prueba',allMovs(),'',{dueDetail:true}));
     assert.equal(await page.locator('#drawerHost input.dch2').count(),4);
     for(const id of ['CLI-without-id','CHP-without-id','CHT-without-id']){
       assert.equal(await page.locator(`#drawerHost input.dch2[data-id="${id}"]`).count(),0,id);
     }
+    await page.getByRole('checkbox',{name:'Seleccionar Factura 3',exact:true}).check();
     await page.locator('#drawerHost input.dch2[data-id="PRV-with-id"]').fill('2026-11-27');
-    await page.locator('#drawerHost input.dch2[data-id="PRV-with-id"]').dispatchEvent('change');
+    assert.equal(await page.getByRole('checkbox',{name:'Seleccionar Factura 3',exact:true}).isChecked(),false);
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id','PRV-with-id']);
     assert.deepEqual(await page.evaluate(()=>Object.values(S.dateChanges).map(r=>[r.source,r.asientoItemId,r.date]).sort()),[
       ['CLI',1369927,'2026-11-25'],['PRV',1369953,'2026-11-27']
