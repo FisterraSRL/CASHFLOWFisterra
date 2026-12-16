@@ -44,6 +44,12 @@ test('a direct workspace PUT cannot insert another company or widen its report f
   assert.equal((await call(workspaceHandler,'PUT',{revision:1,payload:foreignFilter})).statusCode,400);
   assert.equal((await call(workspaceHandler,'PUT',{revision:1,payload:payload(own.name)})).statusCode,200);
   assert.equal(seenCompanyId,own.id);
+  const bankAdjustment=payload(own.name),date='2026-11-19';
+  bankAdjustment.state.bankOverrides={[date]:{[JSON.stringify([own.name,'42','USD'])]:0}};
+  assert.equal((await call(workspaceHandler,'PUT',{revision:1,payload:bankAdjustment})).statusCode,200);
+  assert.deepEqual(saved.state.bankOverrides,bankAdjustment.state.bankOverrides);
+  bankAdjustment.state.bankOverrides[date][JSON.stringify([other.name,'42','USD'])]=50;
+  assert.equal((await call(workspaceHandler,'PUT',{revision:1,payload:bankAdjustment})).statusCode,400);
 });
 test('standard user cannot call administrative routes by URL',async()=>{
   role='user';

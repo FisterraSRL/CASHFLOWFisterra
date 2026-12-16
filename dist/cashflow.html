@@ -224,6 +224,9 @@ th:first-child{background:var(--panel2);z-index:2}
 .date-change-grid th:first-child{left:auto;min-width:auto}
 .date-change-grid td:nth-child(2),.date-change-grid th:nth-child(2){text-align:left}
 .date-change-grid .btn{padding:4px 10px}
+.bank-adjustment{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.bank-adjustment input{width:132px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);text-align:right}
+.bank-adjustment .btn{padding:5px 10px}
 .date-change-results{margin:0 0 10px}
 .date-change-results ul{max-height:12rem;overflow:auto}
 tr.sec td{font-weight:700;background:var(--accent-soft)} tr.sec td:first-child{background:var(--accent-soft)}
@@ -398,7 +401,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.48">v1.0.48</span>
+    <span class="app-version" aria-label="Versión 1.0.49">v1.0.49</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -441,6 +444,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <nav class="tabs" role="tablist">
   <button role="tab" data-t="res">Resumen</button>
   <button role="tab" data-t="flu">Flujo de fondos</button>
+  <button role="tab" data-t="bco">Saldos bancarios</button>
   <button role="tab" data-t="ven">Vencimientos</button>
   <button role="tab" data-t="exc" id="excludedDocumentsTab" aria-controls="v-exc">Documentos excluidos</button>
   <button role="tab" data-t="eje">Ejecutado</button>
@@ -451,6 +455,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 
 <section class="view" id="v-res"></section>
 <section class="view" id="v-flu" hidden></section>
+<section class="view" id="v-bco" hidden></section>
 <section class="view" id="v-ven" hidden></section>
 <section class="view" id="v-exc" role="tabpanel" aria-labelledby="excludedDocumentsTab" hidden></section>
 <section class="view" id="v-eje" hidden></section>
@@ -468,7 +473,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.48</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.49</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -527,6 +532,8 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <h3>Flujo de fondos</h3>
 <p>Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra <strong>Comprobante</strong> y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá <strong>Excluir seleccionados</strong> para retirar sus importes de la proyección.</p>
 <p>Solo los documentos de Clientes y Proveedores que tengan <code>AsientoItemID</code> permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas, marcá los documentos de la organización y usá <strong>Mover seleccionados al</strong>. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.</p>
+<h3>Saldos bancarios</h3>
+<p>El <strong>Saldo inicial</strong> del flujo muestra el desglose por banco al corte. Consultá <strong>Saldo de bancos</strong> en <strong>Datos y fuentes</strong> para cargar las cuentas de esa fecha. En <strong>Saldos bancarios</strong> podés comparar el saldo del ERP con el aplicado a la proyección. Para ajustar una cuenta, ingresá el importe en su moneda y pulsá <strong>Aplicar</strong>. El ajuste queda guardado para esa cuenta y fecha de corte en Cashflow. Pulsá <strong>Usar ERP</strong> para volver al saldo informado por Finnegans.</p>
 <h3>Vencimientos</h3>
 <p>Elegí un día para abrir su detalle o pulsá <strong>Ver vencimientos del mes</strong> para revisar el mes visible. <strong>Ordenar por</strong> permite elegir fecha, organización de A a Z o importe de menor a mayor. <strong>Agrupar por</strong> separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por <strong>Todo</strong>, <strong>Cobros</strong> o <strong>Pagos</strong>. La agenda muestra los próximos 14 días.</p>
 <h3>Excluir y reincorporar documentos</h3>
@@ -634,7 +641,7 @@ function save(){let localSaved=true;if(WORKSPACE.mode!=='ready')try{localStorage
 function saveView(){if(WORKSPACE.mode==='local')save()}
 function workspaceHeaders(){return WORKSPACE.key?{'x-cashflow-key':WORKSPACE.key}:{}}
 function workspacePayload(){
-  const keys=['ref','tc','fx','saldo','saldoFecha','saldoManualSet','hor','gran','incChq','bal','excl','excludedDocuments','ovr','inc','data','dateChanges'];
+  const keys=['ref','tc','fx','saldo','saldoFecha','saldoManualSet','bankOverrides','hor','gran','incChq','bal','excl','excludedDocuments','ovr','inc','data','dateChanges'];
   const state=Object.fromEntries(keys.filter(k=>S[k]!==undefined).map(k=>[k,S[k]]));
   const filters=Object.fromEntries(Object.entries(REPORT_FIELDS).map(([k,fields])=>[k,Object.fromEntries(fields.map(([field])=>[field,REPORT_STATE[k].filters[field]||'']))]));
   return {version:1,state,filters,...(AUTH.mode!=='users'&&WORKSPACE.vault?{vault:WORKSPACE.vault}:{})};
@@ -723,9 +730,9 @@ async function loadWorkspace(){
     if(!response.ok)throw new Error(result.error||'No se pudieron cargar los datos compartidos.');
     if(result.mode==='local'){WORKSPACE.mode='local';finishWorkspace();return}
     WORKSPACE.revision=result.revision;WORKSPACE.updatedAt=result.updatedAt;
-    if(!result.payload){if(AUTH.mode==='users'){S.data=emptyData();S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];S.saldo=0;S.ref=reportToday();S.bal={};return initializeWorkspace(false)}showWorkspaceGate('La conexión está lista. Falta elegir los datos iniciales.','first');return}
+    if(!result.payload){if(AUTH.mode==='users'){S.data=emptyData();S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];S.bankOverrides={};S.saldo=0;S.ref=reportToday();S.bal={};return initializeWorkspace(false)}showWorkspaceGate('La conexión está lista. Falta elegir los datos iniciales.','first');return}
     if(result.payload.version!==1||!result.payload.state?.data)throw new Error('El formato de los datos guardados no es compatible con esta versión.');
-    Object.assign(S,{excludedDocuments:[]},result.payload.state);
+    Object.assign(S,{excludedDocuments:[],bankOverrides:{}},result.payload.state);
     for(const [k,value]of Object.entries(freshData()))if(!S.data[k])S.data[k]=value;
     if(!S.fx||typeof S.fx!=='object'||Array.isArray(S.fx))S.fx={};
     if(!S.dateChanges||typeof S.dateChanges!=='object'||Array.isArray(S.dateChanges))S.dateChanges={};
@@ -736,7 +743,7 @@ async function loadWorkspace(){
 }
 async function initializeWorkspace(empty){
   const previous=empty?JSON.stringify(S):null;
-  if(empty){S.data=emptyData();S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];S.saldo=0;S.saldoManualSet=false;S.saldoFecha=null;S.ref=reportToday();S.bal={}}
+  if(empty){S.data=emptyData();S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];S.bankOverrides={};S.saldo=0;S.saldoManualSet=false;S.saldoFecha=null;S.ref=reportToday();S.bal={}}
   $('#workspaceImport').disabled=$('#workspaceEmpty').disabled=true;
   $('#workspaceGateText').textContent='Guardando los datos iniciales…';
   try{
@@ -785,12 +792,32 @@ const missingFx=rows=>[...new Set(rows.map(r=>r.c).filter(c=>c&&c!=='ARS'&&!(rat
 const loadedMovements=()=>Object.values(S.data).flatMap(d=>d.rows||[]).filter(r=>r.c&&Number.isFinite(r.m));
 const ars=r=>r.m*rateFor(r.c||'ARS');
 const isIn=cat=>CATS_IN.includes(cat);
+function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
+function bankAccounts(state,cutoff){
+  const source=state.data?.BCO;
+  if(source?.at!==cutoff)return [];
+  const overrides=state.bankOverrides?.[cutoff];
+  return (source.rows||[]).map(row=>{
+    const key=bankAccountKey(row),adjustment=overrides?.[key];
+    const adjusted=Number.isFinite(adjustment);
+    return {...row,key,adjusted,reported:row.m,m:adjusted?adjustment:row.m};
+  });
+}
+function openingByBank(entries){
+  const totals=new Map();
+  for(const {name,value} of entries)totals.set(name,(totals.get(name)||0)+value);
+  return [...totals].sort(([a],[b])=>a.localeCompare(b,'es')).map(([name,value])=>({name,value}));
+}
 function bankBalance(){
-  const d=S.data.BCO;
-  if(!d?.rows?.length||d.at!==S.ref||missingFx(d.rows).length)return null;
-  return{value:d.rows.reduce((total,row)=>total+ars(row),0),date:d.at,count:d.rows.length};
+  const rows=bankAccounts(S,S.ref);
+  if(!rows.length||missingFx(rows).length)return null;
+  return{value:rows.reduce((total,row)=>total+ars(row),0),date:S.ref,count:rows.length,adjusted:rows.some(row=>row.adjusted),rows};
 }
 const openingBalance=()=>bankBalance()?.value??(S.saldoFecha===S.ref?S.saldo:0);
+const openingBankEntry=(row,value)=>({name:row.bank||row.account||'Banco sin identificar',value});
+function bankOpeningRows(entries,periodCount){
+  return openingByBank(entries).map(({name,value})=>`<tr class="subrow" data-opening-bank><td>${esc(name)}</td><td>${tM(value)}</td><td colspan="${periodCount}"></td></tr>`).join('');
+}
 
 /* ---------- movimientos ---------- */
 function chtFlow(r){
@@ -899,19 +926,25 @@ function consolidatedCompanyFlow(workspace,cols){
   const excludedKeys=new Set(excludedDocuments(state).map(entry=>entry.key));
   const movements=raw.filter(r=>!excludedKeys.has(documentKey(r))).map(r=>({...r,f:state.ovr?.[r.id]||r.f})).filter(r=>
     S.incChq||!(r.s==='CHP'&&r.f<S.ref));
-  const needed=[...movements,...providers,...(source.BCO?.at===S.ref?source.BCO.rows||[]:[])].map(r=>r.c||'ARS');
+  const accounts=bankAccounts(state,S.ref);
+  const needed=[...movements,...providers,...accounts].map(r=>r.c||'ARS');
   const missing=[...new Set(needed.filter(c=>!(rate(c)>0)))];
   if(missing.length)warnings.push(`${company.name}: faltan cotizaciones de ${missing.join(', ')}.`);
-  let opening=null;
-  if(source.BCO?.rows?.length&&source.BCO.at===S.ref&&!missing.some(c=>(source.BCO.rows||[]).some(r=>r.c===c)))opening=source.BCO.rows.reduce((sum,r)=>sum+amount(r),0);
-  else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo))opening=Number(state.saldo)||0;
+  let opening=null,banks=[];
+  if(accounts.length&&accounts.every(row=>rate(row.c||'ARS')>0)){
+    banks=accounts.map(row=>openingBankEntry(row,amount(row)));
+    opening=banks.reduce((sum,row)=>sum+row.value,0);
+  }else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
+    opening=Number(state.saldo)||0;
+    banks=[{name:'Saldo manual sin desglose',value:opening}];
+  }
   else warnings.push(`${company.name}: falta el saldo bancario al ${fd(S.ref)}.`);
   for(const k of ['CLI','PRV','CHP','CHT']){const d=source[k];if(!d?.rows?.length&&d?.lastCheck?.status!=='empty')warnings.push(`${company.name}: ${SRC[k].n} sin datos.`);else if(d.at&&d.at!==reportToday())warnings.push(`${company.name}: ${SRC[k].n} al ${fd(d.at)}.`)}
   const cells=Object.fromEntries(cols.map(c=>[c,{in:0,out:0,cats:{}}]));
   if(!missing.length)for(const r of movements){if(!Number.isFinite(Number(r.m))||!/^\d{4}-\d{2}-\d{2}$/.test(r.f))continue;const c=bucket(r),v=amount(r),cell=cells[c];if(!Number.isFinite(v))continue;cell[isIn(r.cat)?'in':'out']+=v;cell.cats[r.cat]=(cell.cats[r.cat]||0)+v}
   let running=opening;
   for(const c of cols){cells[c].opening=running;running=running===null||missing.length?null:running+cells[c].in+cells[c].out;cells[c].closing=running}
-  return {company,opening,cells,warnings,updatedAt:workspace.updatedAt,missingFx:missing.length>0,
+  return {company,opening,banks,cells,warnings,updatedAt:workspace.updatedAt,missingFx:missing.length>0,
     movements:missing.length?[]:movements.map(r=>({...r,originalSource:r.s,s:'CON',id:company.id+'|'+r.id,m:amount(r),c:'ARS',originalCurrency:r.c,originalAmount:r.m,company:company.name}))};
 }
 async function loadConsolidated(ids,key){
@@ -947,6 +980,7 @@ function renderConsolidatedFlu(ids){
   ${warnings.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>${blocked?'Faltan cotizaciones; completalas en cada empresa para calcular el consolidado.':openingMissing?'Falta el saldo inicial de una o más empresas; los saldos finales se muestran como s/d.':'Revisá las fechas y fuentes de cada empresa antes de usar la proyección.'}</span></div><details class="card"><summary>Ver ${warnings.length} observaciones</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${balance('Saldo inicial conjunto','opening','tot')}
+  ${bankOpeningRows(list.flatMap(company=>company.banks),cols.length)}
   ${line('Ingresos',c=>blocked?null:total[c].in,'sec')}
   ${list.map(x=>line(x.company.name,c=>blocked?null:x.cells[c].in,'subrow')).join('')}
   ${CATS_IN.filter(cat=>cols.some(c=>total[c].cats[cat])).map(cat=>line(cat,c=>blocked?null:total[c].cats[cat]||0,'subrow')).join('')}
@@ -1119,7 +1153,7 @@ function renderRes(){
   let mn=Infinity,mk=null;for(const c of F.cols){if(c==='POST')continue;if(F.sal[c]<mn){mn=F.sal[c];mk=c}}
   const v=$('#v-res');
   v.innerHTML=`<div class="kpis">
-   <div class="kpi"><div class="l">Saldo bancos al corte</div><div class="v">${$M(openingBalance())}</div><div class="s">${bankBalance()?`Finnegans · ${bankBalance().count} cuenta${bankBalance().count===1?'':'s'} al ${fd(ref)}`:S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?'Saldo manual al '+fd(S.ref):'<span style="color:var(--crit)">Ingresá el saldo al corte o consultá la API</span>'}</div></div>
+   <div class="kpi"><div class="l">Saldo bancos al corte</div><div class="v">${$M(openingBalance())}</div><div class="s">${bankBalance()?`${bankBalance().adjusted?'Con ajustes manuales':'Finnegans'} · ${bankBalance().count} cuenta${bankBalance().count===1?'':'s'} al ${fd(ref)}`:S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?'Saldo manual al '+fd(S.ref):'<span style="color:var(--crit)">Ingresá el saldo al corte o consultá la API</span>'}</div></div>
    <div class="kpi"><div class="l">Cobros próximos 30 días</div><div class="v pos">${$M(cob30)}</div><div class="s">Clientes y cheques de terceros</div></div>
    <div class="kpi"><div class="l">Pagos próximos 30 días</div><div class="v neg">${$M(pag30)}</div><div class="s">Proveedores, cheques, deudas</div></div>
    <div class="kpi"><div class="l">Atrasado neto</div><div class="v ${atrIn+atrOut<0?'neg':'pos'}">${$M(atrIn+atrOut)}</div><div class="s">A cobrar ${$M(atrIn)} · a pagar ${$M(-atrOut)}</div></div>
@@ -1253,6 +1287,7 @@ function renderFlu(){
   <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Usá Excluir seleccionados para retirarlos de la proyección.</span></div>
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line('Saldo inicial',c=>F.M[c].ini,'tot',null)}
+  ${bankOpeningRows((bankBalance()?.rows||[]).map(row=>openingBankEntry(row,ars(row))),F.cols.length)}
   ${line('Ingresos',c=>F.M[c].in,'sec',sumIn)}${bodyIn}
   ${line('Egresos',c=>F.M[c].out,'sec',sumOut)}${bodyOut}
   ${line('Flujo neto',c=>F.M[c].in+F.M[c].out,'tot',sumIn+sumOut)}
@@ -2082,7 +2117,7 @@ function renderDat(){
   v.querySelectorAll('[data-clr]').forEach(b=>b.onclick=()=>{prepareSourceReplacement(b.dataset.clr);S.data[b.dataset.clr]={rows:[]};save();renderAll()});
   v.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const t=SRC[b.dataset.copy].tpl.join('\t');const m=$('#msg-'+b.dataset.copy);
     navigator.clipboard.writeText(t).then(()=>{m.className='msg ok';m.textContent='Encabezados copiados. Pegalos en la fila 1 de una hoja de Excel.'},()=>{m.className='msg';m.textContent=t})});
-  $('#resetAll').onclick=()=>{const b=$('#resetAll');if(b.dataset.c){S.data=WORKSPACE.mode==='ready'?emptyData():freshData();delete S.legacyExecuted;S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];CONS.key='';save();renderAll()}else{b.dataset.c=1;b.textContent='Confirmar: se borran las cargas propias';}}}
+  $('#resetAll').onclick=()=>{const b=$('#resetAll');if(b.dataset.c){S.data=WORKSPACE.mode==='ready'?emptyData():freshData();delete S.legacyExecuted;S.ovr={};S.dateChanges={};S.inc={};S.excl=[];S.excludedDocuments=[];S.bankOverrides={};CONS.key='';save();renderAll()}else{b.dataset.c=1;b.textContent='Confirmar: se borran las cargas propias';}}}
 
 /* ---------- carga de Excel ---------- */
 const nk=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -2170,14 +2205,62 @@ async function renderUsers(host=$('#v-usr')){
     try{const result=await adminApi('/api/migrate','POST',{companyId:company.id});host.querySelector('#authMigrationMessage').textContent=`${result.count} movimientos copiados. Elegí la empresa para verlos.`}catch(error){host.querySelector('#authMigrationMessage').textContent=error.message}};
 }
 
+function renderBankBalances(){
+  const view=$('#v-bco'),cutoff=S.ref,rows=bankAccounts(S,cutoff);
+  const total=bankBalance(),missing=missingFx(rows);
+  const help=rows.length?'Ingresá el saldo manual en la moneda de la cuenta. Cashflow lo usa en el saldo inicial de este corte.':'Consultá «Saldo de bancos» en Datos y fuentes para cargar las cuentas de esta fecha.';
+  view.innerHTML=`<div class="card">
+    <div class="toolbar"><div><h2>Saldos bancarios</h2><p class="sub">Fecha de corte ${fd(cutoff)}${AUTH.company?` · ${esc(AUTH.company.name)}`:''}</p></div><button type="button" class="btn" id="bankDataSources">Ir a Datos y fuentes</button></div>
+    <p class="note">${help}</p>
+    ${missing.length?`<p class="note" role="status">Faltan cotizaciones para convertir a pesos ${esc(missing.join(', '))}.</p>`:''}
+    ${rows.length?`<div class="tblwrap"><table><thead><tr><th scope="col">Banco</th><th scope="col">Cuenta</th><th scope="col">Empresa</th><th scope="col">Moneda</th><th scope="col">Saldo ERP</th><th scope="col">Saldo aplicado</th><th scope="col">Ajuste manual</th></tr></thead>
+    <tbody>${rows.map((row,index)=>`<tr>
+      <td>${esc(row.bank||'—')}</td><td>${esc(row.account||'—')}</td><td>${esc(row.company||AUTH.company?.name||'—')}</td><td>${esc(row.c||'ARS')}</td>
+      <td>${nf2.format(row.reported)}</td><td><b>${nf2.format(row.m)}</b>${row.adjusted?' <span class="chip">Manual</span>':''}</td>
+      <td><form class="bank-adjustment" data-bank-adjustment="${index}">
+        <input name="amount" type="text" inputmode="decimal" maxlength="32" value="${row.adjusted?nf2.format(row.m):''}" placeholder="Saldo manual" aria-label="Saldo manual de ${esc(row.account||row.bank||'la cuenta')}">
+        <button type="submit" class="btn" aria-label="Aplicar ajuste de ${esc(row.account||row.bank||'la cuenta')}">Aplicar</button>
+        ${row.adjusted?`<button type="button" class="btn" data-bank-restore aria-label="Usar saldo ERP de ${esc(row.account||row.bank||'la cuenta')}">Usar ERP</button>`:''}
+      </form></td>
+    </tr>`).join('')}</tbody></table></div>
+    <p><strong>Saldo inicial en pesos ${total?'$ '+nf2.format(total.value):'s/d'}</strong></p>`:''}
+    <p class="msg" id="bankAdjustmentMessage" role="status"></p>
+  </div>`;
+  $('#bankDataSources').onclick=()=>setTab('dat');
+  const apply=(key,value,message)=>{
+    if(S.ref!==cutoff)return;
+    S.bankOverrides=S.bankOverrides||{};
+    const overrides=S.bankOverrides[cutoff]||(S.bankOverrides[cutoff]={});
+    if(value===null)delete overrides[key];else overrides[key]=value;
+    if(!Object.keys(overrides).length)delete S.bankOverrides[cutoff];
+    CONS.key='';save();renderAll();
+    $('#bankAdjustmentMessage').textContent=message;
+  };
+  view.querySelectorAll('[data-bank-adjustment]').forEach(form=>{
+    const {key}=rows[Number(form.dataset.bankAdjustment)],input=form.elements.amount;
+    form.onsubmit=event=>{
+      event.preventDefault();
+      const text=input.value.trim(),valid=/^-?(?:(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?|\d+\.\d{1,2})$/.test(text);
+      const amount=valid?num(text):NaN;
+      if(!Number.isFinite(amount)||Math.abs(amount)>=1e15){
+        $('#bankAdjustmentMessage').textContent='Ingresá un saldo válido con hasta dos decimales.';
+        input.focus();return;
+      }
+      apply(key,amount,'Ajuste aplicado al saldo inicial.');
+    };
+    const restore=form.querySelector('[data-bank-restore]');
+    if(restore)restore.onclick=()=>apply(key,null,'Saldo del ERP restablecido.');
+  });
+}
+
 /* ---------- shell ---------- */
 function setTab(t){if(S.tab!==t)FLOW_SELECTED.clear();if(S.tab==='dat'&&t!=='dat'&&FAPI.saveTimer)persistCredentials();S.tab=t;saveView();document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   document.querySelectorAll('section.view').forEach(s=>s.hidden=s.id!=='v-'+t);renderTab()}
 function renderTab(){
-  ({res:renderRes,flu:renderFlu,ven:renderVen,exc:renderExcludedDocuments,eje:renderExecuted,ppt:renderPpt,dat:renderDat,usr:renderUsers})[S.tab]();
+  ({res:renderRes,flu:renderFlu,bco:renderBankBalances,ven:renderVen,exc:renderExcludedDocuments,eje:renderExecuted,ppt:renderPpt,dat:renderDat,usr:renderUsers})[S.tab]();
 }
 function renderAll(){
-  const bank=bankBalance();$('#pRef').value=S.ref;$('#pTc').value=S.tc>0?nf1.format(S.tc):'';$('#pSaldo').value=bank?nf0.format(bank.value):S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?nf0.format(S.saldo):'';$('#pSaldo').disabled=!!bank;$('#pSaldo').title=bank?'Saldo tomado de Finnegans al '+fd(bank.date):'Ingresá el saldo correspondiente a la fecha de corte';$('#pHor').value=S.hor;$('#pAmounts').value=AMOUNT_UNIT;$('#pChq').checked=S.incChq;
+  const bank=bankBalance();$('#pRef').value=S.ref;$('#pTc').value=S.tc>0?nf1.format(S.tc):'';$('#pSaldo').value=bank?nf0.format(bank.value):S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?nf0.format(S.saldo):'';$('#pSaldo').disabled=!!bank;$('#pSaldo').title=bank?(bank.adjusted?'Saldo con ajustes manuales al ':'Saldo tomado de Finnegans al ')+fd(bank.date):'Ingresá el saldo correspondiente a la fecha de corte';$('#pHor').value=S.hor;$('#pAmounts').value=AMOUNT_UNIT;$('#pChq').checked=S.incChq;
   document.querySelectorAll('#pGran button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gran));
   const ex=Object.entries(S.data).filter(([k,d])=>d.rows.some(r=>r.ej)).map(([k])=>SRC[k].n);
   const no=Object.keys(S.ovr||{}).length;

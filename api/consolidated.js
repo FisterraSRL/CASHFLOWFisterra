@@ -24,7 +24,7 @@ module.exports=async function handler(req,res){
       const {payload,updatedAt}=await readCompanyWorkspace(id);
       const state=payload?.state||null;
       return {company:allowed.get(id),updatedAt,state:state?{
-        ref:state.ref,tc:state.tc,fx:state.fx,saldo:state.saldo,saldoFecha:state.saldoFecha,saldoManualSet:state.saldoManualSet,
+        ref:state.ref,tc:state.tc,fx:state.fx,saldo:state.saldo,saldoFecha:state.saldoFecha,saldoManualSet:state.saldoManualSet,bankOverrides:state.bankOverrides,
         incChq:state.incChq,excl:state.excl,excludedDocuments:state.excludedDocuments,ovr:state.ovr,inc:state.inc,
         data:Object.fromEntries(['BCO','CLI','PRV','CHP','CHT','PRE','LEA','ARCA','EJC','EJP'].map(source=>[source,state.data?.[source]||{rows:[]}]))
       }:null};

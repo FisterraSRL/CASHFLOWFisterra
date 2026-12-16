@@ -26,6 +26,7 @@ function loadApp(state){
     chunk('function flowDocNumber(', 'function orgTree('),
     chunk('function canMoveDate(', 'function dateChangeKey('),
     chunk('function dateChangeKey(', 'function recordDateChange('),
+    chunk('function bankAccountKey(', 'function openingByBank('),
     chunk('function consolidatedCompanyFlow(', 'async function loadConsolidated('),
     chunk('async function obtainReport(', 'function apiSection(')
   ].join('\n'),context);

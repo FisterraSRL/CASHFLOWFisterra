@@ -76,6 +76,10 @@ Presenta ingresos, egresos y saldos por período. Desplegá una categoría para 
 
 Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas, marcá los documentos de la organización y usá **Mover seleccionados al**. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.
 
+### Saldos bancarios
+
+El **Saldo inicial** del flujo muestra el desglose por banco al corte. Consultá **Saldo de bancos** en **Datos y fuentes** para cargar las cuentas de esa fecha. En **Saldos bancarios** podés comparar el saldo del ERP con el aplicado a la proyección. Para ajustar una cuenta, ingresá el importe en su moneda y pulsá **Aplicar**. El ajuste queda guardado para esa cuenta y fecha de corte en Cashflow. Pulsá **Usar ERP** para volver al saldo informado por Finnegans.
+
 ### Vencimientos
 
 Elegí un día para abrir su detalle o pulsá **Ver vencimientos del mes** para revisar el mes visible. **Ordenar por** permite elegir fecha, organización de A a Z o importe de menor a mayor. **Agrupar por** separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por **Todo**, **Cobros** o **Pagos**. La agenda muestra los próximos 14 días.

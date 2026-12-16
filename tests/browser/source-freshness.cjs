@@ -14,7 +14,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const page=await browser.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
-    await page.waitForFunction(()=>REPORT_STATE.BCO.filters.empresa==='EMPRE01');
+    await page.waitForFunction(()=>WORKSPACE.mode==='local');
     await page.evaluate(()=>{
       const today=reportToday();
       for(const key of Object.keys(S.data))S.data[key]={rows:[]};
@@ -30,6 +30,39 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.match(await page.locator('#sourceBanner').innerText(),/proyección puede estar incompleta/);
     await page.evaluate(()=>{S.ref=reportToday();save();renderAll()});
     assert.equal(await page.evaluate(()=>openingBalance()),500);
+    await page.evaluate(()=>{
+      S.tc=1000;
+      const accounts=S.data.BCO.rows;
+      accounts[0].accountId='1';
+      accounts.push(
+        {id:'BCO-2',s:'BCO',account:'CC 2',accountId:'2',bank:'Banco A',company:'E1',m:1,c:'USD',f:S.ref},
+        {id:'BCO-3',s:'BCO',account:'CC 3',accountId:'3',bank:'Banco B',company:'E1',m:20,c:'ARS',f:S.ref}
+      );
+      save();renderAll();
+    });
+    await page.getByRole('tab',{name:'Saldos bancarios',exact:true}).click();
+    const control=page.getByLabel('Saldo manual de CC 1',{exact:true});
+    await control.fill('250,25');
+    await page.getByRole('button',{name:'Aplicar ajuste de CC 1',exact:true}).click();
+    assert.equal(await page.evaluate(()=>openingBalance()),1270.25);
+    await page.reload();
+    await page.waitForFunction(()=>document.body.className==='workspace-ready');
+    assert.equal(await control.inputValue(),'250,25');
+    await page.evaluate(()=>{S.data.BCO.rows[0].m=600;S.data.BCO.rows[0].id='BCO-1-reconsultado';save();renderAll()});
+    assert.equal(await page.evaluate(()=>openingBalance()),1270.25);
+    const consolidated=await page.evaluate(()=>consolidatedCompanyFlow({company:{name:'Empresa A'},state:S},['ATR',...periods(),'POST']).opening);
+    assert.equal(consolidated,1270.25);
+    await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
+    assert.deepEqual(await page.locator('#v-flu tr[data-opening-bank] td:first-child').allTextContents(),['Banco A','Banco B']);
+    await page.evaluate(()=>{S.ref=addD(reportToday(),1);renderAll()});
+    assert.equal(await page.evaluate(()=>openingBalance()),0);
+    await page.evaluate(()=>{S.ref=reportToday();renderAll()});
+    await page.getByRole('tab',{name:'Saldos bancarios',exact:true}).click();
+    await control.fill('0');
+    await page.getByRole('button',{name:'Aplicar ajuste de CC 1',exact:true}).click();
+    assert.equal(await page.evaluate(()=>openingBalance()),1020);
+    await page.getByRole('button',{name:'Usar saldo ERP de CC 1',exact:true}).click();
+    assert.equal(await page.evaluate(()=>openingBalance()),1620);
     await page.evaluate(()=>{S.data.CLI.orig='Excel · clientes.xlsx';renderAll()});
     assert.match(await page.locator('#sourceBanner').innerText(),/proyección puede estar incompleta/);
     assert.match(await page.locator('#sub').innerText(),/Excel de Clientes cargado/);

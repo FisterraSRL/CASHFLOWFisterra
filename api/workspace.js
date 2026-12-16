@@ -7,10 +7,27 @@ const {readCompanyWorkspace,writeCompanyWorkspace}=require('../lib/company-works
 const SOURCES=new Set(['BCO','CLI','PRV','CHP','CHT','PRE','LEA','ARCA','PPTO','EJC','EJP']);
 const MAX_BYTES=3*1024*1024;
 
+function validBankOverrides(overrides,companyNames){
+  if(!overrides||typeof overrides!=='object'||Array.isArray(overrides))return false;
+  for(const [date,accounts] of Object.entries(overrides)){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!accounts||typeof accounts!=='object'||Array.isArray(accounts))return false;
+    for(const [key,value] of Object.entries(accounts)){
+      if(!Number.isFinite(value)||Math.abs(value)>=1e15)return false;
+      let identity;
+      try{identity=JSON.parse(key)}catch{return false}
+      if(!Array.isArray(identity)||identity.length!==3||identity.some(part=>typeof part!=='string'))return false;
+      const [company,account,currency]=identity;
+      if(!account||!/^[A-Z]{3}$/.test(currency)||(companyNames&&company&&!companyNames.has(company)))return false;
+    }
+  }
+  return true;
+}
+
 function validPayload(payload){
   if(!payload||typeof payload!=='object'||Array.isArray(payload)||payload.version!==1)return false;
   const state=payload.state,filters=payload.filters;
   if(!state||typeof state!=='object'||Array.isArray(state)||!state.data||typeof state.data!=='object'||Array.isArray(state.data))return false;
+  if(state.bankOverrides!==undefined&&!validBankOverrides(state.bankOverrides))return false;
   if(state.excludedDocuments!==undefined&&(!Array.isArray(state.excludedDocuments)||state.excludedDocuments.some(entry=>
     !entry||['key','document','organization','company','category','date','currency'].some(field=>typeof entry[field]!=='string')||
     !entry.key||!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||!Number.isFinite(entry.amount))))return false;
@@ -38,6 +55,7 @@ function validPayload(payload){
 function validCompanyPayload(payload,company){
   if(payload.vault!==undefined)return false;
   const names=new Set([company.name,company.code]);
+  if(payload.state.bankOverrides!==undefined&&!validBankOverrides(payload.state.bankOverrides,names))return false;
   for(const source of Object.values(payload.state.data)){
     for(const row of source.rows)if(row.company&&(!names.has(row.company)))return false;
     for(const row of source.applications||[])if(row.company&&(!names.has(row.company)))return false;
