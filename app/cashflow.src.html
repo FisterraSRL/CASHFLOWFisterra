@@ -324,7 +324,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.41">v1.0.41</span>
+    <span class="app-version" aria-label="Versión 1.0.42">v1.0.42</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -1014,7 +1014,7 @@ function renderFlu(){
     if(!open)return h;
     const show=(q||S.more[cat])?match:match.slice(0,LIM);
     categoryRows[ci].docs=show.flatMap(([,org])=>documents(org));
-    h+=`<tr class="org tools"><td><button class="lnk" data-on="${ci}">Seleccionar visibles</button> · <button class="lnk" data-off="${ci}">Limpiar selección visible</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
+    h+=`<tr class="org tools"><td><button class="lnk" data-on="${ci}">Seleccionar</button> · <button class="lnk" data-off="${ci}">Deseleccionar</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
     for(const[p,o]of show){const k=cat+'|'+p,i=orgRows.push({cat,p,o,k})-1,oo=!!S.expO[k];
       h+=`<tr class="org"><td><div class="ol"><button class="tg tg2" data-to="${i}" aria-expanded="${oo}" aria-label="${oo?'Ocultar':'Ver'} documentos de ${esc(p)}">${oo?'▾':'▸'}</button><input type="checkbox" data-ok="${i}" aria-label="Seleccionar documentos de ${esc(p)}"><span title="${esc(p)} · ${o.n} comprobantes">${esc(p)}</span><span class="cnt">${o.n}</span></div></td>${F.cols.map(c=>{const x=o.cols[c];if(x&&hasAmount(x.v))return `<td class="clk${atr(c)}" tabindex="0" data-oi="${i}" data-c="${c}">${tM(x.v)}</td>`;return `<td class="z${atr(c)}">–</td>`}).join('')}<td>${tM(o.t)}</td></tr>`;
       if(oo){const docs=F.cols.flatMap(c=>(o.cols[c]?.items||[]).map(r=>[c,r])).sort((a,b)=>a[1].f<b[1].f?-1:a[1].f>b[1].f?1:0);
