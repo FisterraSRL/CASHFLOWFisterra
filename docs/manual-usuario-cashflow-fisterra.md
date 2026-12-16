@@ -72,7 +72,7 @@ Muestra saldo bancario, cobros y pagos próximos, atrasado neto, saldo mínimo p
 
 ### Flujo de fondos
 
-Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y luego comprobantes. En facturas se muestra **Comprobante**; en cheques, el número de cheque. Podés excluir organizaciones para simular escenarios y seleccionar cobros para marcarlos como **incobrables**. Los incobrables dejan de sumar a los ingresos proyectados.
+Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra **Comprobante** y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá **Excluir seleccionados** para retirar sus importes de la proyección.
 
 Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Una modificación queda guardada como cambio pendiente; no se envía a Finnegans automáticamente.
 
@@ -84,7 +84,7 @@ Elegí un día para abrir su detalle o pulsá **Ver vencimientos del mes** para 
 
 1. En **Flujo de fondos**, marcá los documentos en la tabla o en su detalle. En **Vencimientos**, abrí un día o el mes y marcalos en el detalle.
 2. Pulsá **Excluir seleccionados**. Los comprobantes y cheques seleccionados se retiran de las dos solapas y de los totales de la proyección.
-3. Para recuperarlos, abrí **Documentos excluidos** desde cualquiera de las dos solapas y pulsá **Reincorporar** junto a cada documento.
+3. Para recuperarlos, abrí la solapa **Documentos excluidos** y pulsá **Reincorporar** junto al documento.
 
 Las exclusiones se guardan por empresa y se reflejan en el consolidado. Para gestionar una exclusión de otra empresa, seleccionala en el encabezado.
 
@@ -129,7 +129,7 @@ Los cambios de parámetros y datos se guardan automáticamente en la base de est
 
 **Al comenzar:** elegí la empresa, revisá fecha de corte, saldo y cotizaciones. Ejecutá **Actualizar APIs** o las fuentes necesarias y comprobá el estado de cada una. Después revisá Resumen, Flujo y Vencimientos.
 
-**Si falta una empresa:** pedí al administrador que confirme que esté activa y asignada a tu usuario. **Si falta una cotización:** cargala en Datos y fuentes de la empresa correspondiente. **Si una API falla:** revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. **Si los totales conjuntos no coinciden:** compará fechas de actualización, cotizaciones, exclusiones e incobrables de cada empresa. **Si olvidaste la contraseña:** solicitá al administrador una nueva hasta que se habilite la recuperación por correo.
+**Si falta una empresa:** pedí al administrador que confirme que esté activa y asignada a tu usuario. **Si falta una cotización:** cargala en Datos y fuentes de la empresa correspondiente. **Si una API falla:** revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. **Si los totales conjuntos no coinciden:** compará fechas de actualización, cotizaciones y exclusiones de cada empresa. **Si olvidaste la contraseña:** solicitá al administrador una nueva hasta que se habilite la recuperación por correo.
 
 **Importante:** el cashflow es una proyección basada en los datos cargados. Revisá alertas de datos incompletos, conciliación bancaria y comprobantes antes de tomar decisiones.
 

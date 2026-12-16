@@ -14,7 +14,7 @@ function loadApp(state){
   const chunk=(start,end)=>app.slice(app.indexOf(start),app.indexOf(end));
   let result;
   const context=vm.createContext({
-    S:state,CONS:{key:''},AUTH:{mode:'shared'},SHARED:{enabled:true,sources:{CLI:{filters:{}},CHT:{filters:{}}}},
+    S:state,FLOW_SELECTED:new Set(),CONS:{key:''},AUTH:{mode:'shared'},SHARED:{enabled:true,sources:{CLI:{filters:{}},CHT:{filters:{}}}},
     REPORT_STATE:{CLI:{filters:{}},CHT:{filters:{}}},location:{protocol:'https:'},D:d=>new Date(d),iso:d=>d.toISOString().slice(0,10),
     reportToday:()=>date,fd:d=>d,missingFx:()=>[],ensureDateChanges(){},renderAll(){},renderDat(){},save(){},workspaceHeaders:()=>({}),
     SRC:{CLI:{n:'Clientes'},PRV:{n:'Proveedores'},CHP:{n:'Cheques propios'},CHT:{n:'Cheques de terceros'}},AbortSignal,
@@ -22,8 +22,8 @@ function loadApp(state){
     fetch:async()=>({ok:true,json:async()=>result})
   });
   vm.runInContext([
-    chunk('function documentKey(', 'function excludeDocuments('),
-    chunk('function incobrableKey(', 'function allMovs('),
+    chunk('function documentKey(', 'function allMovs('),
+    chunk('function flowDocNumber(', 'function orgTree('),
     chunk('function canMoveDate(', 'function dateChangeKey('),
     chunk('function dateChangeKey(', 'function recordDateChange('),
     chunk('function consolidatedCompanyFlow(', 'async function loadConsolidated('),
@@ -32,34 +32,34 @@ function loadApp(state){
   return {context,update:(source,rows)=>{result={source,date,rows};return context.obtainReport(source)}};
 }
 
-test('API refresh keeps a legacy mark on the same invoice despite changes to its row ID and date',async()=>{
+test('only explicit exclusions affect the consolidated flow and persist when an invoice is refreshed',async()=>{
   const state={ref:date,data:{CLI:{rows:[invoice]},CHT:{rows:[]}},inc:{[invoice.id]:true},ovr:{[invoice.id]:date}};
   const {context,update}=loadApp(state);
   const moved={...invoice,asientoItemId:'42',id:'CLI-new',f:'2026-12-05',m:80};
   const other={...invoice,asientoItemId:43};
   assert.equal((await update('CLI',[other,moved])).status,'updated');
-  assert.equal(context.ov(moved).inc,true);
-  assert.equal(context.ov(other).inc,undefined);
   assert.equal(state.ovr[invoice.id],undefined);
   const workspace={company:{id:'A',name:'Empresa A'},state};
-  assert.equal(context.consolidatedCompanyFlow(workspace,['ATR']).cells.ATR.in,100);
-  context.setIncobrables([moved],false);
-  assert.equal(context.ov(moved).inc,undefined);
   assert.equal(context.consolidatedCompanyFlow(workspace,['ATR']).cells.ATR.in,180);
+  context.excludeDocuments([moved]);
+  const refreshed={...moved,id:'CLI-refreshed',f:'2026-12-06',m:70};
+  await update('CLI',[other,refreshed]);
+  assert.equal(state.excludedDocuments.length,1);
+  assert.equal(context.consolidatedCompanyFlow(workspace,['ATR']).cells.ATR.in,100);
 });
 
-test('third-party check stays marked when it returns in a later report with a different account',async()=>{
+test('an excluded check stays excluded when it returns in a later report',async()=>{
   const state={data:{CLI:{rows:[]},CHT:{rows:[cheque]}},inc:{}};
   const {context,update}=loadApp(state);
-  context.setIncobrables([cheque],true);
-  const other={...cheque,id:'CHT-other',bank:'Banco B'};
+  context.excludeDocuments([cheque]);
+  const other={...cheque,id:'CHT-other',doc:'Ch 43 · RC 2',chequeNumber:'43'};
   await update('CHT',[other]);
-  const returned={...cheque,id:'CHT-returned',account:'Depósitos pendientes',e:'Cheque Depositado'};
+  const returned={...cheque,id:'CHT-returned'};
   await update('CHT',[other,returned]);
-  assert.equal(context.ov(returned).inc,true);
-  assert.equal(context.ov(other).inc,undefined);
+  assert.equal(state.excludedDocuments[0].key,context.documentKey(returned));
+  assert.notEqual(state.excludedDocuments[0].key,context.documentKey(other));
   const migrated=splitLegacy({version:1,state},{code:'A',name:'Empresa A'});
-  assert.equal(Object.keys(migrated.payload.state.inc).length,1);
+  assert.equal(migrated.payload.state.excludedDocuments.length,1);
   const foreign=splitLegacy({version:1,state:{...state,data:{CHT:{rows:[{...other,company:'Empresa B'}]}}}},{code:'B',name:'Empresa B'});
-  assert.equal(Object.keys(foreign.payload.state.inc).length,0);
+  assert.equal(foreign.payload.state.excludedDocuments.length,0);
 });

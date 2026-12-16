@@ -242,14 +242,8 @@ input.dch{font:inherit;font-size:11px;padding:1px 4px;border:1px solid var(--lin
 .doc .dd2{flex:none}
 .mv{justify-content:flex-start!important;align-items:center;font-size:11px;color:var(--muted)}
 tr.doc.mod td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
-.incv{color:var(--muted)!important;font-style:italic}
-.chip.incc{background:var(--out-soft);color:var(--crit);border-color:transparent;font-size:10px;padding:1px 5px}
 tr.memo td{font-size:12.5px;background:var(--panel)}
-tr.doc.incr .dl{color:var(--muted);font-style:italic}
-tr.doc.off td{color:var(--muted);text-decoration:line-through}
 .ol span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
-tr.org.off td:not(:first-child){color:var(--muted);text-decoration:line-through}
-tr.org.off .ol span{color:var(--muted)}
 tr.tools td{padding-block:3px}
 .lnk{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;font-size:12px;font-weight:600}
 .ftools{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:flex-end}
@@ -285,7 +279,6 @@ th.atr,td.atr{background:var(--out-soft)}
 .drawer-doc-actions{display:flex;align-items:center;gap:10px;padding:8px 16px;border-bottom:1px solid var(--line);flex-shrink:0}
 .drawer-doc-actions .btn:disabled{opacity:.55;cursor:default}
 .drawer .p .doc-select{margin-inline-end:6px}
-#documentExclusionActions[hidden]{display:none}
 .drawer-group{margin-top:10px}
 .drawer-group h3{margin:0;padding:7px 9px;background:var(--accent-soft);border-radius:6px;font-size:12px;overflow-wrap:anywhere}
 .drawer-group h3 span{font-weight:500;color:var(--ink2)}
@@ -392,7 +385,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.40">v1.0.40</span>
+    <span class="app-version" aria-label="Versión 1.0.41">v1.0.41</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -436,16 +429,17 @@ button:disabled{cursor:not-allowed;opacity:.6}
   <button role="tab" data-t="res">Resumen</button>
   <button role="tab" data-t="flu">Flujo de fondos</button>
   <button role="tab" data-t="ven">Vencimientos</button>
+  <button role="tab" data-t="exc" id="excludedDocumentsTab" aria-controls="v-exc">Documentos excluidos</button>
   <button role="tab" data-t="eje">Ejecutado</button>
   <button role="tab" data-t="ppt">Presupuesto vs real</button>
   <button role="tab" data-t="dat">Datos y fuentes</button>
   <button role="tab" data-t="usr" id="authUsersTab" hidden>Usuarios</button>
 </nav>
-<div id="documentExclusionActions" class="flow-bulk" hidden><button type="button" class="btn" id="openExcludedDocuments">Documentos excluidos</button></div>
 
 <section class="view" id="v-res"></section>
 <section class="view" id="v-flu" hidden></section>
 <section class="view" id="v-ven" hidden></section>
+<section class="view" id="v-exc" role="tabpanel" aria-labelledby="excludedDocumentsTab" hidden></section>
 <section class="view" id="v-eje" hidden></section>
 <section class="view" id="v-ppt" hidden></section>
 <section class="view" id="v-dat" hidden></section>
@@ -461,7 +455,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.40</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.41</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -518,7 +512,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <h3>Resumen</h3>
 <p>Muestra saldo bancario, cobros y pagos próximos, atrasado neto, saldo mínimo proyectado, alertas y mayores pagos. Los indicadores de capital de trabajo usan los datos disponibles. <strong>Días en la calle</strong> mide la antigüedad ponderada de facturas pendientes; no equivale al DSO. DSO, DPO y solvencia requieren ventas, compras o balance cuando la aplicación los indique.</p>
 <h3>Flujo de fondos</h3>
-<p>Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y luego comprobantes. En facturas se muestra <strong>Comprobante</strong>; en cheques, el número de cheque. Podés excluir organizaciones para simular escenarios y seleccionar cobros para marcarlos como <strong>incobrables</strong>. Los incobrables dejan de sumar a los ingresos proyectados.</p>
+<p>Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra <strong>Comprobante</strong> y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá <strong>Excluir seleccionados</strong> para retirar sus importes de la proyección.</p>
 <p>Solo los documentos de Clientes y Proveedores que tengan <code>AsientoItemID</code> permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Una modificación queda guardada como cambio pendiente; no se envía a Finnegans automáticamente.</p>
 <h3>Vencimientos</h3>
 <p>Elegí un día para abrir su detalle o pulsá <strong>Ver vencimientos del mes</strong> para revisar el mes visible. <strong>Ordenar por</strong> permite elegir fecha, organización de A a Z o importe de menor a mayor. <strong>Agrupar por</strong> separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por <strong>Todo</strong>, <strong>Cobros</strong> o <strong>Pagos</strong>. La agenda muestra los próximos 14 días.</p>
@@ -526,7 +520,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <ol>
 <li>En <strong>Flujo de fondos</strong>, marcá los documentos en la tabla o en su detalle. En <strong>Vencimientos</strong>, abrí un día o el mes y marcalos en el detalle.</li>
 <li>Pulsá <strong>Excluir seleccionados</strong>. Los comprobantes y cheques seleccionados se retiran de las dos solapas y de los totales de la proyección.</li>
-<li>Para recuperarlos, abrí <strong>Documentos excluidos</strong> desde cualquiera de las dos solapas y pulsá <strong>Reincorporar</strong> junto a cada documento.</li>
+<li>Para recuperarlos, abrí la solapa <strong>Documentos excluidos</strong> y pulsá <strong>Reincorporar</strong> junto al documento.</li>
 </ol>
 <p>Las exclusiones se guardan por empresa y se reflejan en el consolidado. Para gestionar una exclusión de otra empresa, seleccionala en el encabezado.</p>
 <h3>Ejecutado</h3>
@@ -560,7 +554,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <p><strong>Actualizar APIs</strong> no envía estos cambios. Después de enviarlos, verificá el resultado en Finnegans antes de repetir una operación sin confirmar.</p>
 <h2 id="manual-section-8">8. Rutina recomendada y problemas frecuentes</h2>
 <p><strong>Al comenzar:</strong> elegí la empresa, revisá fecha de corte, saldo y cotizaciones. Ejecutá <strong>Actualizar APIs</strong> o las fuentes necesarias y comprobá el estado de cada una. Después revisá Resumen, Flujo y Vencimientos.</p>
-<p><strong>Si falta una empresa:</strong> pedí al administrador que confirme que esté activa y asignada a tu usuario. <strong>Si falta una cotización:</strong> cargala en Datos y fuentes de la empresa correspondiente. <strong>Si una API falla:</strong> revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. <strong>Si los totales conjuntos no coinciden:</strong> compará fechas de actualización, cotizaciones, exclusiones e incobrables de cada empresa. <strong>Si olvidaste la contraseña:</strong> solicitá al administrador una nueva hasta que se habilite la recuperación por correo.</p>
+<p><strong>Si falta una empresa:</strong> pedí al administrador que confirme que esté activa y asignada a tu usuario. <strong>Si falta una cotización:</strong> cargala en Datos y fuentes de la empresa correspondiente. <strong>Si una API falla:</strong> revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. <strong>Si los totales conjuntos no coinciden:</strong> compará fechas de actualización, cotizaciones y exclusiones de cada empresa. <strong>Si olvidaste la contraseña:</strong> solicitá al administrador una nueva hasta que se habilite la recuperación por correo.</p>
 <p><strong>Importante:</strong> el cashflow es una proyección basada en los datos cargados. Revisá alertas de datos incompletos, conciliación bancaria y comprobantes antes de tomar decisiones.</p>
 <h2 id="manual-section-9">9. Preguntas frecuentes</h2>
 <h3>¿Los datos se pierden si ingreso desde otra computadora?</h3>
@@ -808,31 +802,12 @@ function excludeDocuments(rows){
   save();
   renderAll();
 }
-function incobrableKey(r){
-  const scope=[r.s,r.company||''];
-  if(canMoveDate(r))return JSON.stringify([...scope,'asiento',String(r.asientoItemId)]);
-  if(r.s==='CHT')return JSON.stringify([...scope,'cheque',r.chequeNumber||'',r.doc||'',r.p||'',r.bank||'',r.fc||'']);
-  return JSON.stringify([...scope,'documento',documentKey(r)]);
+function ov(r){
+  const date=S.ovr?.[r.id];
+  return date&&date!==r.f?{...r,f:date,fo0:r.f}:r;
 }
-function isIncobrable(state,r){return !!(state.inc?.[incobrableKey(r)]||state.inc?.[r.id])}
-function setIncobrables(rows,marked){
-  if(!rows.length)return;
-  S.inc=S.inc||{};
-  for(const r of rows){
-    const key=incobrableKey(r);
-    if(marked)S.inc[key]=true;else delete S.inc[key];
-    delete S.inc[r.id];
-  }
-  CONS.key='';
-  save();
-  renderAll();
-}
-function ov(r){const n=S.ovr&&S.ovr[r.id],inc=isIncobrable(S,r);if(!(n&&n!==r.f)&&!inc)return r;const o=Object.assign({},r);if(n&&n!==r.f){o.f=n;o.fo0=r.f}if(inc)o.inc=true;return o}
 function prepareSourceReplacement(k){
-  if(S.inc&&(k==='CLI'||k==='CHT')){
-    for(const r of S.data[k].rows)if(S.inc[r.id])S.inc[incobrableKey(r)]=true;
-    for(const id of Object.keys(S.inc))if(id.startsWith(k+'-'))delete S.inc[id];
-  }
+  for(const row of S.data[k].rows)FLOW_SELECTED.delete(row.id);
   if(S.ovr)for(const id of Object.keys(S.ovr))if(id.startsWith(k+'-'))delete S.ovr[id];
 }
 function restorePendingDates(k,rows){S.ovr=S.ovr||{};for(const r of rows)if(canMoveDate(r)&&r.s===k){const pending=S.dateChanges?.[dateChangeKey(r)];if(pending&&pending.date!==r.f)S.ovr[r.id]=pending.date}}
@@ -847,7 +822,7 @@ function allMovs(){ensureIds();
 function prvSplit(){const g={};for(const r of S.data.PRV.rows){const k=r.cat+'|'+(r.company||'')+'|'+r.p;(g[k]||(g[k]={t:0,L:[]}));g[k].t+=ars(r);g[k].L.push(r)}
   const flow=[],fav=[];for(const o of Object.values(g))(o.t>0?fav:flow).push(...o.L);return{flow,fav}}
 const chpPend=r=>r.s==='CHP'&&!r.conciliado&&r.f<S.ref; // cheques emitidos vencidos sin conciliar
-function flowMovs(){const ex=new Set(S.excl||[]);return allMovs().filter(r=>(S.incChq||!chpPend(r))&&!r.inc&&!ex.has(r.cat+'|'+r.orgLabel)&&!ex.has(r.cat+'|'+r.p))}
+function flowMovs(){return allMovs().filter(r=>S.incChq||!chpPend(r))}
 const horEnd=()=>addD(S.ref,S.hor);
 
 /* ---------- períodos ---------- */
@@ -886,9 +861,9 @@ function consolidatedIds(){
 }
 function consolidatedPicker(){
   if(AUTH.mode!=='users'||AUTH.companies.length<2)return '';
-  return `<div class="card consolidated-picker"><h2>Empresas seleccionadas</h2><p class="note">Elegí hasta 8 empresas habilitadas. La selección se aplica al flujo de fondos, a vencimientos y al ejecutado; usa los datos guardados y no modifica ninguna empresa.</p><div class="choices">${AUTH.companies.map(c=>`<label><input type="checkbox" data-cons-company="${esc(c.id)}"${CONS.ids.has(c.id)||c.id===AUTH.company.id?' checked':''}${c.id===AUTH.company.id?' disabled':''}> ${esc(c.name)}${c.id===AUTH.company.id?' · actual':''}</label>`).join('')}</div>${CONS.ids.size>1?'<button type="button" class="btn" id="consRefresh">Actualizar vista</button>':''}</div>`;
+  return `<div class="card consolidated-picker"><h2>Empresas seleccionadas</h2><p class="note">Elegí hasta 8 empresas habilitadas. La selección se aplica al flujo de fondos, vencimientos, documentos excluidos y ejecutado.</p><div class="choices">${AUTH.companies.map(c=>`<label><input type="checkbox" data-cons-company="${esc(c.id)}"${CONS.ids.has(c.id)||c.id===AUTH.company.id?' checked':''}${c.id===AUTH.company.id?' disabled':''}> ${esc(c.name)}${c.id===AUTH.company.id?' · actual':''}</label>`).join('')}</div>${CONS.ids.size>1?'<button type="button" class="btn" id="consRefresh">Actualizar vista</button>':''}</div>`;
 }
-function renderConsolidatedTab(){if(S.tab==='ven')renderVen();else if(S.tab==='eje')renderExecuted();else renderFlu()}
+function renderConsolidatedTab(){renderTab()}
 function bindConsolidatedPicker(){
   document.querySelectorAll('[data-cons-company]').forEach(input=>input.onchange=()=>{
     if(input.checked&&CONS.ids.size>=8){input.checked=false;return}
@@ -908,10 +883,9 @@ function consolidatedCompanyFlow(workspace,cols){
   for(const r of providers){const key=[r.cat,r.company,r.p].join('|');if(!providerGroups.has(key))providerGroups.set(key,[]);providerGroups.get(key).push(r)}
   for(const list of providerGroups.values())if(list.reduce((sum,r)=>sum+amount(r),0)<=0)raw.push(...list);
   for(const r of source.CHT?.rows||[])if(!r.conciliado&&(r.e==='En Cartera'||r.e==='Cheque Depositado'&&/depositar/i.test(r.x||'')&&(state.ovr?.[r.id]||r.f)>=S.ref))raw.push({...r,cat:r.e==='En Cartera'?'Cheques en cartera':'Cheques depositados'});
-  const excluded=new Set(state.excl||[]);
   const excludedKeys=new Set(excludedDocuments(state).map(entry=>entry.key));
-  const movements=raw.filter(r=>!excludedKeys.has(documentKey(r))&&!isIncobrable(state,r)).map(r=>({...r,f:state.ovr?.[r.id]||r.f})).filter(r=>
-    (S.incChq||!(r.s==='CHP'&&r.f<S.ref))&&!excluded.has(r.cat+'|'+r.p)&&!excluded.has(r.cat+'|'+r.p+' · '+(r.company||'')));
+  const movements=raw.filter(r=>!excludedKeys.has(documentKey(r))).map(r=>({...r,f:state.ovr?.[r.id]||r.f})).filter(r=>
+    S.incChq||!(r.s==='CHP'&&r.f<S.ref));
   const needed=[...movements,...providers,...(source.BCO?.at===S.ref?source.BCO.rows||[]:[])].map(r=>r.c||'ARS');
   const missing=[...new Set(needed.filter(c=>!(rate(c)>0)))];
   if(missing.length)warnings.push(`${company.name}: faltan cotizaciones de ${missing.join(', ')}.`);
@@ -939,7 +913,7 @@ async function loadConsolidated(ids,key){
     const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo cargar el consolidado.');
     if(CONS.key===key)CONS.workspaces=data.workspaces;
   }catch(error){if(CONS.key===key)CONS.error=error.message||'No se pudo cargar el consolidado.'}
-  finally{if(CONS.key===key){CONS.busy=false;if(['flu','ven','eje'].includes(S.tab))renderConsolidatedTab()}}
+  finally{if(CONS.key===key){CONS.busy=false;if(['flu','ven','eje','exc'].includes(S.tab))renderConsolidatedTab()}}
 }
 function renderConsolidatedFlu(ids){
   const v=$('#v-flu'),key=ids.join('|');
@@ -1019,31 +993,41 @@ function openDrawer(title,items,sub,options={}){
     host.querySelector('.body').onchange=e=>{const id=e.target.dataset.excludeSelect;if(id===undefined)return;if(e.target.checked)selected.add(id);else selected.delete(id);update()};
     $('#drawerExcludeDocs').onclick=()=>{
       const rows=items.filter(row=>selected.has(row.id));
-      closeDrawer();excludeDocuments(rows);$('#openExcludedDocuments').focus();
+      closeDrawer();excludeDocuments(rows);$('#excludedDocumentsTab').focus();
     };
   }
   $('#drawerHost [data-x].btn').focus();
   $('#drawerHost').querySelectorAll('[data-x]').forEach(e=>e.onclick=closeDrawer)}
 function closeDrawer(){DR=null;$('#drawerHost').innerHTML=''}
-function openExcludedDocuments(){
-  DR=null;
+function renderExcludedDocuments(){
+  const view=$('#v-exc'),ids=consolidatedIds(),key=ids.join('|');
+  if(ids.length>1&&CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const current=excludedDocuments().map(entry=>({...entry,editable:true}));
-  const others=consolidatedIds().length>1?(CONS.workspaces||[])
+  const others=ids.length>1?(CONS.workspaces||[])
     .filter(w=>w.company.id!==AUTH.company?.id)
     .flatMap(w=>excludedDocuments(w.state||{}).map(entry=>({...entry,company:w.company.name,editable:false}))):[];
   const entries=[...current,...others].sort((a,b)=>a.date.localeCompare(b.date)||a.organization.localeCompare(b.organization,'es'));
-  const host=$('#drawerHost');
-  host.innerHTML=`<div class="scrim" data-x></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Documentos excluidos"><header><div><div class="h2">Documentos excluidos</div><div class="note">Reincorporá documentos al flujo y al calendario desde acá.</div>${others.length?'<div class="note">Para editar exclusiones de otra empresa, seleccionala arriba.</div>':''}</div><button class="btn" data-x>Cerrar</button></header><div class="body">${entries.length?entries.map((entry,index)=>`<div class="li"><div class="p">${esc(entry.organization||'Sin organización')} · ${esc(entry.document)}</div><div class="m">${esc(entry.currency)} ${nf2.format(entry.amount)}</div><div class="dd"><span>${fd(entry.date)}</span>${entry.company?`<span class="chip">${esc(entry.company)}</span>`:''}<span>${esc(entry.category)}</span>${entry.editable?`<button class="btn" type="button" data-restore-doc="${index}" aria-label="Reincorporar ${esc(entry.document)}">Reincorporar</button>`:''}</div></div>`).join(''):'<p class="note">No hay documentos excluidos.</p>'}</div></aside>`;
-  host.querySelectorAll('[data-x]').forEach(el=>el.onclick=closeDrawer);
-  host.querySelectorAll('[data-restore-doc]').forEach(button=>button.onclick=()=>{
+  const loading=ids.length>1&&CONS.busy;
+  const rows=entries.map((entry,index)=>`<tr>
+    <td>${esc(entry.document)}</td><td>${esc(entry.organization||'Sin organización')}</td><td>${esc(entry.company||'—')}</td>
+    <td>${fd(entry.date)}</td><td>${esc(entry.category)}</td><td>${esc(entry.currency)} ${nf2.format(entry.amount)}</td>
+    <td>${entry.editable?`<button class="btn" type="button" data-restore-doc="${index}" aria-label="Reincorporar ${esc(entry.document)}">Reincorporar</button>`:'Consultá desde su empresa'}</td>
+  </tr>`).join('');
+  view.innerHTML=consolidatedPicker()+`<div class="card">
+    <h2 id="excludedTitle" tabindex="-1">Documentos excluidos</h2>
+    <p class="note">Reincorporá documentos al flujo de fondos y a vencimientos.</p>
+    ${loading||ids.length>1&&CONS.error?`<p class="note" role="status">${esc(loading?'Cargando las demás empresas…':CONS.error)}</p>`:''}
+    ${rows?`<div class="tblwrap"><table><thead><tr><th>Documento</th><th>Organización</th><th>Empresa</th><th>Vencimiento</th><th>Categoría</th><th>Importe original</th><th>Acción</th></tr></thead><tbody>${rows}</tbody></table></div>`:loading?'':'<p class="note">No hay documentos excluidos.</p>'}
+  </div>`;
+  bindConsolidatedPicker();
+  view.querySelectorAll('[data-restore-doc]').forEach(button=>button.onclick=()=>{
     const entry=entries[Number(button.dataset.restoreDoc)];
     S.excludedDocuments=excludedDocuments().filter(row=>row.key!==entry.key);
     if(CONS.workspaces){const current=CONS.workspaces.find(w=>w.company.id===AUTH.company?.id);if(current?.state)current.state.excludedDocuments=S.excludedDocuments}
-    save();renderAll();openExcludedDocuments();
+    save();renderAll();
+    (view.querySelector('[data-restore-doc]')||$('#excludedTitle')).focus();
   });
-  host.querySelector('.btn[data-x]').focus();
 }
-$('#openExcludedDocuments').onclick=openExcludedDocuments;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
 function rawOf(id){for(const d of Object.values(S.data))for(const r of d.rows||[])if(r.id===id)return r;return null}
 function canMoveDate(r){return !!r&&['CLI','PRV'].includes(r.s)&&(Number.isSafeInteger(r.asientoItemId)&&r.asientoItemId>0||typeof r.asientoItemId==='string'&&/^[1-9]\d*$/.test(r.asientoItemId))}
@@ -1134,12 +1118,11 @@ function renderAlerts(mv){
       ['warn','7','Próximos 7 días',L.filter(r=>r.f>ref&&r.f<=addD(ref,7)),'Hasta el '+fd(addD(ref,7))],['good','30','8 a 30 días',L.filter(r=>r.f>addD(ref,7)&&r.f<=addD(ref,30)),'Hasta el '+fd(addD(ref,30))]];
     return b.map(([c,ic,l,it,dd],i)=>({c,ic,l,it,dd,k:(isPay?'p':'c')+i}))};
   const pays=grp(true),cobs=grp(false);
-  const chq=all.filter(chpPend), cart=S.data.CHT.rows.filter(r=>!r.conciliado&&r.e==='En Cartera'&&r.f<ref);
+  const chq=all.filter(chpPend), cart=all.filter(r=>r.s==='CHT'&&r.e==='En Cartera'&&r.f<ref);
   const extra=[];
   if(chq.length)extra.push({c:'serious',ic:'?',l:'Cheques emitidos vencidos sin conciliar',it:chq,dd:'Verificar si ya se debitaron',k:'x1'});
   const fav=prvSplit().fav;if(fav.length)extra.push({c:'warn',ic:'i',l:'Saldos a favor en proveedores, leasing y socios',it:fav,dd:'Netos positivos por cuenta: no generan caja, se excluyen del flujo',k:'x3'});
-  const incL=all.filter(r=>r.inc);if(incL.length)extra.push({c:'warn',ic:'i',l:'Marcados como incobrables',it:incL,dd:'Se muestran en el flujo pero no suman a los ingresos',k:'x4'});
-  if(cart.length)extra.push({c:'warn',ic:'$',l:'Cheques de terceros en cartera ya vencidos',it:cart.map(chtFlow),dd:'Pendientes de depositar',k:'x2'});
+  if(cart.length)extra.push({c:'warn',ic:'$',l:'Cheques de terceros en cartera ya vencidos',it:cart,dd:'Pendientes de depositar',k:'x2'});
   const row=a=>{const t=a.it.reduce((s,r)=>s+ars(r),0);return `<button class="arow" data-k="${a.k}"><span class="ico ${a.c}" aria-hidden="true">${a.ic}</span><span><span>${a.l}</span><br><span class="d">${a.it.length} mov. · ${a.dd}</span></span><span class="n ${t<0?'neg':'pos'}">${$M(t)}</span></button>`};
   const box=$('#alerts');
   box.innerHTML=`<div class="agrp"><h3>Pagos</h3>${pays.map(row).join('')}</div><div class="agrp"><h3>Cobros</h3>${cobs.map(row).join('')}</div>${extra.length?`<div class="agrp"><h3>Controles</h3>${extra.map(row).join('')}</div>`:''}`;
@@ -1184,15 +1167,25 @@ function flowDocNumber(r){
   const number=String(r.chequeNumber||'').trim()||(String(r.doc||'').match(/^Ch\s+([^·]+)/i)||[])[1]?.trim();
   return number?'Ch '+number:r.doc||'Cheque sin número';
 }
-function orgTree(){const T={};for(const r of allMovs()){if(!S.incChq&&chpPend(r))continue;const b=bucket(r),v=ars(r);
-  const c=(T[r.cat]||(T[r.cat]={}));const p=r.orgLabel||r.p,o=(c[p]||(c[p]={t:0,it:0,n:0,ni:0,cols:{},icols:{}}));o.n++;const K=r.inc?'icols':'cols';if(r.inc){o.it+=v;o.ni++}else o.t+=v;(o[K][b]||(o[K][b]={v:0,items:[]}));o[K][b].v+=v;o[K][b].items.push(r)}return T}
+function orgTree(movements=flowMovs()){
+  const tree={};
+  for(const row of movements){
+    const organizations=tree[row.cat]||(tree[row.cat]={});
+    const name=row.orgLabel||row.p;
+    const org=organizations[name]||(organizations[name]={t:0,n:0,cols:{}});
+    const period=bucket(row),amount=ars(row);
+    const cell=org.cols[period]||(org.cols[period]={v:0,items:[]});
+    org.n++;org.t+=amount;cell.v+=amount;cell.items.push(row);
+  }
+  return tree;
+}
 function renderFlu(){
   const consolidated=consolidatedIds();if(consolidated.length>1){renderConsolidatedFlu(consolidated);return}
   const sx=($('#v-flu .tblwrap')||{}).scrollLeft||0;
-  const F=buildFlow(),v=$('#v-flu'),T=orgTree(),ex=new Set(S.excl||[]);S.exp=S.exp||{};S.more=S.more||{};S.expO=S.expO||{};
+  const F=buildFlow(),v=$('#v-flu'),movements=flowMovs(),T=orgTree(movements);S.exp=S.exp||{};S.more=S.more||{};S.expO=S.expO||{};
   const missingComprobante=allMovs().some(r=>(r.s==='CLI'||r.s==='PRV')&&!r.comprobante);
-  const available=new Set(allMovs().filter(r=>S.incChq||!chpPend(r)).map(r=>r.id));for(const id of FLOW_SELECTED)if(!available.has(id))FLOW_SELECTED.delete(id);
-  const selectedRows=()=>allMovs().filter(r=>FLOW_SELECTED.has(r.id));
+  const available=new Set(movements.map(r=>r.id));for(const id of FLOW_SELECTED)if(!available.has(id))FLOW_SELECTED.delete(id);
+  const selectedRows=()=>movements.filter(r=>FLOW_SELECTED.has(r.id));
   const q=nk(S.fq||''),view=S.view||'res';
   const hdr=c=>c==='ATR'?'Atrasado':c==='POST'?'Posterior':plabel(c);
   const catsIn=CATS_IN.filter(c=>T[c]),catsOut=CATS_OUT.filter(c=>T[c]);
@@ -1201,78 +1194,80 @@ function renderFlu(){
   const tot=cat=>Object.values(F.rows[cat]||{}).reduce((a,o)=>a+o.v,0);
   const line=(lab,fn,cls,totv)=>`<tr class="${cls}"><td>${lab}</td>${F.cols.map(c=>`<td class="${atr(c).trim()}">${tM(fn(c))}</td>`).join('')}<td>${totv==null?'':tM(totv)}</td></tr>`;
   const sumIn=F.cols.reduce((a,c)=>a+F.M[c].in,0),sumOut=F.cols.reduce((a,c)=>a+F.M[c].out,0);
-  const OK=[],CK=[];const LIM=25;
-  const catBlock=cat=>{const ci=CK.push(cat)-1;
-    const orgs=Object.entries(T[cat]).sort((a,b)=>Math.abs(b[1].t)+Math.abs(b[1].it)-Math.abs(a[1].t)-Math.abs(a[1].it));
+  const orgRows=[],categoryRows=[];const LIM=25;
+  const documents=org=>Object.values(org.cols).flatMap(cell=>cell.items);
+  const catBlock=cat=>{const ci=categoryRows.push({cat,docs:[]})-1;
+    const orgs=Object.entries(T[cat]).sort((a,b)=>Math.abs(b[1].t)-Math.abs(a[1].t));
     const match=q?orgs.filter(([p])=>nk(p).includes(q)):orgs;
     if(q&&!match.length)return '';
     const open=q?true:(S.exp[cat]!=null?S.exp[cat]:view==='org');
-    const nOff=orgs.filter(([p])=>ex.has(cat+'|'+p)).length;
-    let h=`<tr class="catr"><td class="cat"><button class="tg" data-tg="${ci}" aria-expanded="${open}" aria-label="${open?'Contraer':'Expandir'} ${esc(cat)}">${open?'▾':'▸'}</button>${cat} <span class="cnt">${orgs.length}${nOff?` · ${nOff} excl.`:''}</span></td>${F.cols.map(c=>cell(cat,c)).join('')}<td>${tM(tot(cat))}</td></tr>`;
+    let h=`<tr class="catr"><td class="cat"><button class="tg" data-tg="${ci}" aria-expanded="${open}" aria-label="${open?'Contraer':'Expandir'} ${esc(cat)}">${open?'▾':'▸'}</button>${cat} <span class="cnt">${orgs.length}</span></td>${F.cols.map(c=>cell(cat,c)).join('')}<td>${tM(tot(cat))}</td></tr>`;
     if(!open)return h;
     const show=(q||S.more[cat])?match:match.slice(0,LIM);
-    h+=`<tr class="org tools"><td><button class="lnk" data-on="${ci}">Marcar todas</button> · <button class="lnk" data-off="${ci}">Desmarcar todas</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
-    for(const[p,o]of show){const k=cat+'|'+p,off=ex.has(k),i=OK.push({cat,p,o,k})-1,oo=!!S.expO[k];
-      h+=`<tr class="org${off?' off':''}"><td><div class="ol"><button class="tg tg2" data-to="${i}" aria-expanded="${oo}" aria-label="${oo?'Ocultar':'Ver'} documentos de ${esc(p)}">${oo?'▾':'▸'}</button><input type="checkbox" data-ok="${i}" aria-label="Incluir ${esc(p)}"${off?'':' checked'}><span title="${esc(p)} · ${o.n} comprobantes">${esc(p)}</span><span class="cnt">${o.n}</span>${o.ni?`<span class="chip incc">${o.ni===o.n?'Incobrable':o.ni+' incobr.'}</span>`:''}</div></td>${F.cols.map(c=>{const x=o.cols[c],y=o.icols[c];if(x&&hasAmount(x.v))return `<td class="clk${atr(c)}" tabindex="0" data-oi="${i}" data-c="${c}">${tM(x.v)}</td>`;if(y&&hasAmount(y.v))return `<td class="z incv${atr(c)}">(${tM(y.v)})</td>`;return `<td class="z${atr(c)}">–</td>`}).join('')}<td>${hasAmount(o.t)||!o.it?tM(o.t):''}${o.it?` <span class="incv">(${tM(o.it)})</span>`:''}</td></tr>`;
-      if(oo){const docs=F.cols.flatMap(c=>[...(o.cols[c]?o.cols[c].items:[]),...(o.icols[c]?o.icols[c].items:[])].map(r=>[c,r])).sort((a,b)=>a[1].f<b[1].f?-1:a[1].f>b[1].f?1:0);
+    categoryRows[ci].docs=show.flatMap(([,org])=>documents(org));
+    h+=`<tr class="org tools"><td><button class="lnk" data-on="${ci}">Seleccionar visibles</button> · <button class="lnk" data-off="${ci}">Limpiar selección visible</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
+    for(const[p,o]of show){const k=cat+'|'+p,i=orgRows.push({cat,p,o,k})-1,oo=!!S.expO[k];
+      h+=`<tr class="org"><td><div class="ol"><button class="tg tg2" data-to="${i}" aria-expanded="${oo}" aria-label="${oo?'Ocultar':'Ver'} documentos de ${esc(p)}">${oo?'▾':'▸'}</button><input type="checkbox" data-ok="${i}" aria-label="Seleccionar documentos de ${esc(p)}"><span title="${esc(p)} · ${o.n} comprobantes">${esc(p)}</span><span class="cnt">${o.n}</span></div></td>${F.cols.map(c=>{const x=o.cols[c];if(x&&hasAmount(x.v))return `<td class="clk${atr(c)}" tabindex="0" data-oi="${i}" data-c="${c}">${tM(x.v)}</td>`;return `<td class="z${atr(c)}">–</td>`}).join('')}<td>${tM(o.t)}</td></tr>`;
+      if(oo){const docs=F.cols.flatMap(c=>(o.cols[c]?.items||[]).map(r=>[c,r])).sort((a,b)=>a[1].f<b[1].f?-1:a[1].f>b[1].f?1:0);
         const movable=docs.filter(([,r])=>canMoveDate(r)),anyMod=movable.some(([,r])=>r.fo0);
         if(movable.length)h+=`<tr class="doc tools"><td><div class="dw mv"><span>Mover ${movable.length===docs.length?'todos':'habilitados'} al</span><input type="date" class="dch" data-all="${i}" aria-label="Nueva fecha para documentos habilitados de ${esc(p)}">${anyMod?`<button class="lnk" data-rsa="${i}">Restablecer</button>`:''}</div></td><td colspan="${F.cols.length+1}"></td></tr>`;
         for(const[c0,r]of docs){const v=ars(r),number=flowDocNumber(r),kind=r.s==='CHP'||r.s==='CHT'?'cheque':'comprobante';
-          h+=`<tr class="doc${off?' off':''}${r.fo0?' mod':''}${r.inc?' incr':''}"><td><div class="dw"><input type="checkbox" class="doc-select" data-doc-select="${esc(r.id)}" aria-label="Seleccionar ${kind} ${esc(number)}"${FLOW_SELECTED.has(r.id)?' checked':''}><span class="dl" title="${esc(r.doc)} · ${esc(r.x||'')}${r.c&&r.c!=='ARS'?' · '+r.c+' '+nf0.format(r.m):''}"><span class="doc-number">${esc(number)}</span>${r.inc?' <span class="chip incc">Incobrable</span>':''}</span><span class="dd2">${r.fo0?`<s title="Vencimiento original">${fd(r.fo0)}</s>${canMoveDate(r)?`<button class="lnk" data-rs1="${esc(r.id)}" title="Volver a la fecha original" aria-label="Volver a la fecha original">↺</button>`:''}`:(r.f<S.ref?'vencido':'')}${canMoveDate(r)?`<input type="date" class="dch" data-id="${esc(r.id)}" value="${r.f}" aria-label="Vencimiento de ${esc(r.doc||'')}">`:`<span title="Sin AsientoItemID: fecha no editable">${fd(r.f)}</span>`}</span></div></td>${F.cols.map(c=>c===c0?(r.inc?`<td class="incv${atr(c)}">(${tM(v)})</td>`:`<td class="${atr(c).trim()}${v<0?' neg':' pos'}">${tM(v)}</td>`):`<td class="${atr(c).trim()}"></td>`).join('')}<td${r.inc?' class="incv"':''}>${r.inc?'('+tM(v)+')':tM(v)}</td></tr>`}}}
+          h+=`<tr class="doc${r.fo0?' mod':''}"><td><div class="dw"><input type="checkbox" class="doc-select" data-doc-select="${esc(r.id)}" aria-label="Seleccionar ${kind} ${esc(number)}"${FLOW_SELECTED.has(r.id)?' checked':''}><span class="dl" title="${esc(r.doc)} · ${esc(r.x||'')}${r.c&&r.c!=='ARS'?' · '+r.c+' '+nf0.format(r.m):''}"><span class="doc-number">${esc(number)}</span></span><span class="dd2">${r.fo0?`<s title="Vencimiento original">${fd(r.fo0)}</s>${canMoveDate(r)?`<button class="lnk" data-rs1="${esc(r.id)}" title="Volver a la fecha original" aria-label="Volver a la fecha original">↺</button>`:''}`:(r.f<S.ref?'vencido':'')}${canMoveDate(r)?`<input type="date" class="dch" data-id="${esc(r.id)}" value="${r.f}" aria-label="Vencimiento de ${esc(r.doc||'')}">`:`<span title="Sin AsientoItemID: fecha no editable">${fd(r.f)}</span>`}</span></div></td>${F.cols.map(c=>c===c0?`<td class="${atr(c).trim()}${v<0?' neg':' pos'}">${tM(v)}</td>`:`<td class="${atr(c).trim()}"></td>`).join('')}<td>${tM(v)}</td></tr>`}}}
     if(show.length<match.length)h+=`<tr class="org tools"><td><button class="lnk" data-more="${ci}">Mostrar ${match.length-show.length} más</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
     return h};
   const bodyIn=catsIn.map(catBlock).join(''),bodyOut=catsOut.map(catBlock).join('');
-  const IM={};let incT=0,incN=0;for(const r of allMovs()){if(!r.inc)continue;const b=bucket(r),x=ars(r);(IM[b]||(IM[b]={v:0,items:[]}));IM[b].v+=x;IM[b].items.push(r);incT+=x;incN++}
-  const memo=incN?`<tr class="memo"><td class="cat">Incobrables (no suman) <span class="cnt">${incN}</span></td>${F.cols.map(c=>IM[c]?`<td class="clk incv${atr(c)}" tabindex="0" data-im="${c}">(${tM(IM[c].v)})</td>`:`<td class="z${atr(c)}">–</td>`).join('')}<td class="incv">(${tM(incT)})</td></tr>`:'';
   v.innerHTML=consolidatedPicker()+`<div class="toolbar"><div><div class="h2">Flujo de fondos proyectado</div><div class="note">Importes en ${amountUnitLabel()} · monedas convertidas con las cotizaciones de Datos y fuentes · tocá un importe para ver los comprobantes</div></div>
    <div class="ftools"><div class="fld"><label>Vista</label><div class="seg" id="fV"><button data-v="res" aria-pressed="${view==='res'}">Resumida</button><button data-v="org" aria-pressed="${view==='org'}">Por organización</button></div></div>
    <div class="fld"><label for="fQ">Buscar organización</label><input id="fQ" type="search" value="${esc(S.fq||'')}" placeholder="Cliente, proveedor, banco" style="width:220px"></div>
-   ${ex.size?`<div class="fld"><label>Excluidas</label><button class="btn" id="fAll">Incluir las ${ex.size}</button></div>`:''}</div></div>
+   </div></div>
   ${missingComprobante?'<p class="note" role="status">Algunas cargas anteriores no incluyen el campo Comprobante. Actualizá Clientes y Proveedores en Datos y fuentes para mostrarlo.</p>':''}
-  <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowMarkInc">Marcar como incobrables</button><button type="button" class="btn" id="flowUnmarkInc">Quitar incobrable</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Incobrable se aplica solo a cobros.</span></div>
+  <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Usá Excluir seleccionados para retirarlos de la proyección.</span></div>
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line('Saldo inicial',c=>F.M[c].ini,'tot',null)}
-  ${line('Ingresos',c=>F.M[c].in,'sec',sumIn)}${bodyIn}${memo}
+  ${line('Ingresos',c=>F.M[c].in,'sec',sumIn)}${bodyIn}
   ${line('Egresos',c=>F.M[c].out,'sec',sumOut)}${bodyOut}
   ${line('Flujo neto',c=>F.M[c].in+F.M[c].out,'tot',sumIn+sumOut)}
   ${line('Saldo final',c=>F.sal[c],'saldo',null)}
   </tbody></table></div>
-  <p class="note">Desplegá una fila con ▸ para ver qué clientes, proveedores o bancos la componen, y cada organización para ver sus documentos. El número de cada comprobante o cheque aparece junto a su tilde de selección. Solo los documentos con AsientoItemID de Finnegans permiten cambiar la fecha; los demás muestran una fecha de solo lectura. Seleccioná cobros y usá la acción general para marcarlos como incobrables: siguen a la vista, entre paréntesis, pero no suman a los ingresos. Desmarcar una organización la saca de todos los totales, el resumen y las alertas. “Atrasado” reúne lo vencido antes del ${fd(S.ref)}; “Posterior”, lo que vence después del horizonte.${S.incChq?'':' Los cheques emitidos vencidos sin conciliar no se incluyen.'}</p>`;
-  const setEx=(keys,on)=>{const s=new Set(S.excl||[]);keys.forEach(k=>on?s.delete(k):s.add(k));S.excl=[...s];save();renderAll()};
+  <p class="note">Desplegá una fila con ▸ para ver qué clientes, proveedores o bancos la componen, y cada organización para ver sus documentos. El número de cada comprobante o cheque aparece junto a su tilde de selección. Solo los documentos con AsientoItemID de Finnegans permiten cambiar la fecha; los demás muestran una fecha de solo lectura. Los documentos siguen sumando aunque estén desmarcados. “Atrasado” reúne lo vencido antes del ${fd(S.ref)}; “Posterior”, lo que vence después del horizonte.${S.incChq?'':' Los cheques emitidos vencidos sin conciliar no se incluyen.'}</p>`;
   bindConsolidatedPicker();
   const tw=v.querySelector('.tblwrap');if(tw)tw.scrollLeft=sx;
   v.querySelectorAll('td.clk[data-cat]').forEach(td=>{const go=()=>{const o=F.rows[td.dataset.cat][td.dataset.c];openDrawer(td.dataset.cat+' · '+hdr(td.dataset.c),o.items,'')};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
-  v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=OK[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·')};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
-  v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const c=CK[+b.dataset.tg];S.exp[c]=b.getAttribute('aria-expanded')!=='true';saveView();renderFlu()});
+  v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=orgRows[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·')};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
+  v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const {cat:c}=categoryRows[+b.dataset.tg];S.exp[c]=b.getAttribute('aria-expanded')!=='true';saveView();renderFlu()});
   const setOvr=(pairs)=>{S.ovr=S.ovr||{};for(const[id,f]of pairs){const raw=rawOf(id);if(!canMoveDate(raw))continue;if(f&&raw.f!==f)S.ovr[id]=f;else delete S.ovr[id];recordDateChange(raw,f)}save();renderAll()};
-  const docsOf=i=>[...Object.values(OK[+i].o.cols),...Object.values(OK[+i].o.icols)].flatMap(x=>x.items);
+  const docsOf=i=>documents(orgRows[+i].o);
   const updateSelection=()=>{
-    const selected=selectedRows(),income=selected.filter(r=>isIn(r.cat));
+    const selected=selectedRows();
     $('#flowSelectedCount').textContent=`${selected.length} seleccionado${selected.length===1?'':'s'}`;
-    $('#flowMarkInc').disabled=!income.some(r=>!r.inc);
-    $('#flowUnmarkInc').disabled=!income.some(r=>r.inc);
     $('#flowExcludeDocs').disabled=!selected.length;
     $('#flowClearSelection').disabled=!selected.length;
+    v.querySelectorAll('[data-doc-select]').forEach(input=>{input.checked=FLOW_SELECTED.has(input.dataset.docSelect)});
+    v.querySelectorAll('[data-ok]').forEach(input=>{
+      const rows=docsOf(input.dataset.ok);
+      const count=rows.filter(row=>FLOW_SELECTED.has(row.id)).length;
+      input.checked=count===rows.length;
+      input.indeterminate=count>0&&count<rows.length;
+    });
   };
   v.querySelectorAll('[data-doc-select]').forEach(input=>input.onchange=()=>{if(input.checked)FLOW_SELECTED.add(input.dataset.docSelect);else FLOW_SELECTED.delete(input.dataset.docSelect);updateSelection()});
-  $('#flowMarkInc').onclick=()=>setIncobrables(selectedRows().filter(r=>isIn(r.cat)&&!r.inc),true);
-  $('#flowUnmarkInc').onclick=()=>setIncobrables(selectedRows().filter(r=>isIn(r.cat)&&r.inc),false);
-  $('#flowExcludeDocs').onclick=()=>{const rows=selectedRows();FLOW_SELECTED.clear();excludeDocuments(rows);$('#openExcludedDocuments').focus()};
-  $('#flowClearSelection').onclick=()=>{FLOW_SELECTED.clear();v.querySelectorAll('[data-doc-select]').forEach(input=>input.checked=false);updateSelection()};
+  $('#flowExcludeDocs').onclick=()=>{const rows=selectedRows();FLOW_SELECTED.clear();excludeDocuments(rows);$('#excludedDocumentsTab').focus()};
+  $('#flowClearSelection').onclick=()=>{FLOW_SELECTED.clear();updateSelection()};
   updateSelection();
-  v.querySelectorAll('td[data-im]').forEach(td=>{const go=()=>openDrawer('Incobrables · '+hdr(td.dataset.im),IM[td.dataset.im].items,'No suman a los ingresos ·');td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('input.dch[data-id]').forEach(e=>e.onchange=()=>{setOvr([[e.dataset.id,e.value||null]])});
   v.querySelectorAll('input.dch[data-all]').forEach(e=>e.onchange=()=>{if(e.value)setOvr(docsOf(e.dataset.all).filter(canMoveDate).map(r=>[r.id,e.value]))});
   v.querySelectorAll('[data-rs1]').forEach(b=>b.onclick=()=>setOvr([[b.dataset.rs1,null]]));
   v.querySelectorAll('[data-rsa]').forEach(b=>b.onclick=()=>setOvr(docsOf(b.dataset.rsa).filter(canMoveDate).map(r=>[r.id,null])));
-  v.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const k=OK[+b.dataset.to].k;S.expO[k]=!S.expO[k];saveView();renderFlu()});
-  v.querySelectorAll('[data-ok]').forEach(i=>i.onchange=()=>setEx([OK[+i.dataset.ok].k],i.checked));
-  const catKeys=ci=>{const c=CK[+ci];return Object.keys(T[c]).filter(p=>!q||nk(p).includes(q)).map(p=>c+'|'+p)};
-  v.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>setEx(catKeys(b.dataset.on),true));
-  v.querySelectorAll('[data-off]').forEach(b=>b.onclick=()=>setEx(catKeys(b.dataset.off),false));
-  v.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.more[CK[+b.dataset.more]]=1;renderFlu()});
+  v.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const k=orgRows[+b.dataset.to].k;S.expO[k]=!S.expO[k];saveView();renderFlu()});
+  const selectDocuments=(rows,checked)=>{
+    for(const row of rows)if(checked)FLOW_SELECTED.add(row.id);else FLOW_SELECTED.delete(row.id);
+    updateSelection();
+  };
+  v.querySelectorAll('[data-ok]').forEach(input=>input.onchange=()=>selectDocuments(docsOf(input.dataset.ok),input.checked));
+  v.querySelectorAll('[data-on]').forEach(button=>button.onclick=()=>selectDocuments(categoryRows[+button.dataset.on].docs,true));
+  v.querySelectorAll('[data-off]').forEach(button=>button.onclick=()=>selectDocuments(categoryRows[+button.dataset.off].docs,false));
+  v.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{S.more[categoryRows[+b.dataset.more].cat]=1;renderFlu()});
   v.querySelectorAll('#fV button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;S.exp={};saveView();renderFlu()});
-  if($('#fAll'))$('#fAll').onclick=()=>{S.excl=[];save();renderAll()};
   const fq=$('#fQ');let t;fq.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{S.fq=fq.value;renderFlu();const n=$('#fQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)}}
 
 /* ---------- VENCIMIENTOS ---------- */
@@ -2095,21 +2090,18 @@ async function renderUsers(host=$('#v-usr')){
 }
 
 /* ---------- shell ---------- */
-function setTab(t){if(S.tab==='dat'&&t!=='dat'&&FAPI.saveTimer)persistCredentials();S.tab=t;saveView();document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+function setTab(t){if(S.tab!==t)FLOW_SELECTED.clear();if(S.tab==='dat'&&t!=='dat'&&FAPI.saveTimer)persistCredentials();S.tab=t;saveView();document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
   document.querySelectorAll('section.view').forEach(s=>s.hidden=s.id!=='v-'+t);renderTab()}
 function renderTab(){
-  $('#documentExclusionActions').hidden=!['flu','ven'].includes(S.tab);
-  ({res:renderRes,flu:renderFlu,ven:renderVen,eje:renderExecuted,ppt:renderPpt,dat:renderDat,usr:renderUsers})[S.tab]();
+  ({res:renderRes,flu:renderFlu,ven:renderVen,exc:renderExcludedDocuments,eje:renderExecuted,ppt:renderPpt,dat:renderDat,usr:renderUsers})[S.tab]();
 }
 function renderAll(){
   const bank=bankBalance();$('#pRef').value=S.ref;$('#pTc').value=S.tc>0?nf1.format(S.tc):'';$('#pSaldo').value=bank?nf0.format(bank.value):S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?nf0.format(S.saldo):'';$('#pSaldo').disabled=!!bank;$('#pSaldo').title=bank?'Saldo tomado de Finnegans al '+fd(bank.date):'Ingresá el saldo correspondiente a la fecha de corte';$('#pHor').value=S.hor;$('#pAmounts').value=AMOUNT_UNIT;$('#pChq').checked=S.incChq;
   document.querySelectorAll('#pGran button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gran));
   const ex=Object.entries(S.data).filter(([k,d])=>d.rows.some(r=>r.ej)).map(([k])=>SRC[k].n);
-  const nx=(S.excl||[]).length,no=Object.keys(S.ovr||{}).length,ni=Object.keys(S.inc||{}).length;
-  $('#exBanner').innerHTML=(ex.length?`<div class="banner"><span class="chip ej">Ejemplo</span><span>Hay datos de ejemplo cargados en: <b>${ex.join(', ')}</b>. No son cifras reales; quitalos en Datos y fuentes antes de usar el flujo.</span></div>`:'')+(nx?`<div class="banner"><span class="chip">Escenario</span><span>${nx===1?'1 organización excluida':nx+' organizaciones excluidas'} del flujo, el resumen y las alertas.</span><button class="btn" id="bAll">Incluir todas</button></div>`:'')+(no?`<div class="banner"><span class="chip">Escenario</span><span>${no===1?'1 vencimiento reprogramado':no+' vencimientos reprogramados'}. Se reflejan en el flujo, el resumen y el calendario.</span><button class="btn" id="bOvr">Volver a las fechas originales</button></div>`:'');
+  const no=Object.keys(S.ovr||{}).length;
+  $('#exBanner').innerHTML=(ex.length?`<div class="banner"><span class="chip ej">Ejemplo</span><span>Hay datos de ejemplo cargados en: <b>${ex.join(', ')}</b>. No son cifras reales; quitalos en Datos y fuentes antes de usar el flujo.</span></div>`:'')+(no?`<div class="banner"><span class="chip">Escenario</span><span>${no===1?'1 vencimiento reprogramado':no+' vencimientos reprogramados'}. Se reflejan en el flujo, el resumen y el calendario.</span><button class="btn" id="bOvr">Volver a las fechas originales</button></div>`:'');
   if($('#bOvr'))$('#bOvr').onclick=()=>{for(const d of Object.values(S.data))for(const r of d.rows||[])if(canMoveDate(r)&&S.ovr?.[r.id])recordDateChange(r,null);S.ovr={};save();renderAll()};
-  if(ni){$('#exBanner').insertAdjacentHTML('beforeend',`<div class="banner"><span class="chip incc">Incobrables</span><span>${ni===1?'1 marca guardada':ni+' marcas guardadas'}. Los documentos marcados quedan fuera de los ingresos.</span><button class="btn" id="bInc">Quitar todos</button></div>`);$('#bInc').onclick=()=>{S.inc={};CONS.key='';save();renderAll()}}
-  if($('#bAll'))$('#bAll').onclick=()=>{S.excl=[];save();renderAll()};
   const health=sourceHealth();
   $('#sourceBanner').innerHTML=health.issues.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>La proyección puede estar incompleta o mezclar datos de distintas fechas. ${health.issues.length} observación${health.issues.length===1?'':'es'} en las fuentes principales.</span><button type="button" class="btn" id="sourceDetails">Ver estado de los datos</button></div>`:'';
   if($('#sourceDetails'))$('#sourceDetails').onclick=()=>setTab('dat');

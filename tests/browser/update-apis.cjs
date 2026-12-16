@@ -69,7 +69,7 @@ const tokenHandler=require('../../api/finnegans-token.js'),reportHandler=require
     S.data.CLI.rows=original;S.excl=prior;return {names,included};
   });
   assert.deepEqual(separate.names,['Cliente compartido · Empresa A','Cliente compartido · Empresa B']);
-  assert.deepEqual(separate.included,['Empresa B']);
+  assert.deepEqual(separate.included,['Empresa A','Empresa B']);
   mode='local';
   await p.getByRole('button',{name:'Olvidar credenciales',exact:true}).click();await p.waitForFunction(()=>!FAPI.clientId);const n=calls.length;await p.getByRole('button',{name:'Actualizar APIs',exact:true}).click();await p.waitForFunction(()=>!API_BATCH.busy);assert.equal(calls.length,n);assert.match(await p.locator('#v-dat').innerText(),/Completá Client_ID y Client_Secret antes/);
   mode='shared';failSupplier=false;Object.assign(process.env,{FINNEGANS_CLIENT_ID:'server-id',FINNEGANS_CLIENT_SECRET:'server-secret',FINNEGANS_BCO_FILTERS:JSON.stringify({empresa:'E1'}),FINNEGANS_PRV_FILTERS:JSON.stringify({empresa:'E1',cuenta:'PRV'})});
