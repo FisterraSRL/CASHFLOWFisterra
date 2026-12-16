@@ -14,6 +14,10 @@ test('stores the three reported amounts separately for customers and suppliers, 
     assert.equal(row.secondaryAmount,0);
     assert.equal(row.principalCurrency,'ARS');
     assert.equal(row.secondaryCurrency,'USD');
+    const [withoutCurrency]=normalizeReport(source,[fixture({CUENTA:'Proveedores',IMPORTEMONSECUNDARIA:sign*74})],'2026-10-15').rows;
+    assert.equal(withoutCurrency.secondaryAmount,sign*74);
+    assert.equal(Object.hasOwn(withoutCurrency,'secondaryCurrency'),false);
+    assert.equal(Object.hasOwn(withoutCurrency,'principalCurrency'),false);
   }
 });
 test('customer URL uses exact report name and parameters and encodes filter values',()=>{
