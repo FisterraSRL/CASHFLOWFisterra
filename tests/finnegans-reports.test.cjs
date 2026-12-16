@@ -3,6 +3,19 @@ const assert=require('node:assert/strict');
 const {reportUrl,normalizeReport}=require('../lib/finnegans-reports.cjs');
 const handler=require('../api/finnegans-report.js');
 const fixture=(extra={})=>({ORGANIZACION:'Cliente de prueba',DOCUMENTO:'FV - 1',FECHA:'2026-09-01',FECHAVTO:'2026-10-01',IMPORTEMONPPAL:151700,IMPORTEMONTRAN:100,MONEDA:'Dólares',EMPRESA:'Empresa de prueba',...extra});
+
+test('stores the three reported amounts separately for customers and suppliers, including zero secondary',()=>{
+  for(const source of ['CLI','PRV']){
+    const sign=source==='CLI'?1:-1;
+    const input=fixture({CUENTA:'Proveedores',IMPORTEMONPPAL:sign*151700,IMPORTEMONTRAN:sign*100,IMPORTEMONSECUNDARIA:0,MonedaPrincipal:'ARS',MonedaSecundaria:'USD'});
+    const [row]=normalizeReport(source,[input],'2026-10-15').rows;
+    assert.equal(row.principalAmount,sign*151700);
+    assert.equal(row.transactionAmount,sign*100);
+    assert.equal(row.secondaryAmount,0);
+    assert.equal(row.principalCurrency,'ARS');
+    assert.equal(row.secondaryCurrency,'USD');
+  }
+});
 test('customer URL uses exact report name and parameters and encodes filter values',()=>{
  const u=reportUrl('CLI',{fecha:'2026-10-15',organizacion:'A&B',empresa:'E1',cuenta:'',dimension:'ignored'},'test.token');
  assert.equal(u.origin,'https://api.finneg.com');assert.equal(u.pathname,'/api/reports/composicionSaldoCliente');

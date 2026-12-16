@@ -27,8 +27,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       if(ids.length!==2||ids[0]!==company.id||ids[1]!==second.id)return json(400,{error:'Selección inválida'});
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
       const state=(name,saldo,cobro,pago)=>({saldo,saldoFecha:today,saldoManualSet:true,tc:1000,fx:{CLP:2},data:{
-        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS'}],at:today},
-        PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS'}],at:today},
+        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',secondaryAmount:cobro/10}],at:today},
+        PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS',secondaryAmount:-pago/10}],at:today},
         CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},BCO:{rows:[]},
         EJC:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:cobro,p:'Cliente',doc:'COBRO',cat:'Cobranza clientes',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:cobro}],applications:[{mes:today.slice(0,7),f:today,imp:9,p:'Cliente',doc:'COBRO',appliedDoc:'FACTURA'}]},
         EJP:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:pago,p:'Proveedor',doc:'PAGO',cat:'Proveedores',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:pago}]}}});
@@ -78,22 +78,39 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.waitForFunction(()=>WORKSPACE.revision>0&&WORKSPACE.dirty===false&&WORKSPACE.busy===false);
     assert.equal(payload.filters.CLI.cuenta,'DEUDORES NUEVO');
     await page.locator('nav.tabs button[data-t="flu"]').click();
-    await page.locator(`[data-cons-company="${second.id}"]`).check();
+    await page.evaluate(()=>{
+      S.data.CLI.rows=[{s:'CLI',id:'CLI-primary',company:AUTH.company.name,p:'Cliente moneda',cat:'Cobranza clientes',f:S.ref,m:3,c:'USD',principalAmount:170,secondaryAmount:2,doc:'Comprobante 1'}];
+      S.tc=1000;renderAll();
+    });
+    assert.match(await page.locator('#v-flu tr.sec').first().innerText(),/170,00/);
+    assert.doesNotMatch(await page.locator('#v-flu tr.sec').first().innerText(),/3\.000,00/);
+    await page.getByRole('tab',{name:'Vencimientos',exact:true}).click();
+    const cutoff=await page.locator('#pRef').inputValue();
+    assert.match(await page.locator(`#v-ven .day[data-f="${cutoff}"]`).innerText(),/\+170,00/);
+    await page.locator(`#v-ven .day[data-f="${cutoff}"]`).click();
+    assert.match(await page.locator('#drawerHost').innerText(),/170,00/);
+    await page.locator('#drawerHost [data-x].btn').click();
+    await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
+    await page.locator(`#v-flu [data-cons-company="${second.id}"]`).check();
     await page.getByText('Flujo de fondos consolidado').waitFor();
     const flow=await page.locator('#v-flu').innerText();
     assert.match(flow,/FISTERRA SRL/);assert.match(flow,/FISTERRA CHILE S\.P\.A\./);
-    assert.match(flow,/Saldo inicial conjunto/);assert.match(flow,/350,00/);
+    assert.match(flow,/moneda secundaria \(USD\)/);assert.match(flow,/10,00/);
     if(process.env.CONSOLIDATED_SCREENSHOT)await page.screenshot({path:process.env.CONSOLIDATED_SCREENSHOT,fullPage:true});
     await page.locator('nav.tabs button[data-t="ven"]').click();
     await page.getByText('Vencimientos consolidados').waitFor();
     const today=await page.locator('#pRef').inputValue();
-    assert.match(await page.locator(`#v-ven [data-f="${today}"]`).innerText(),/100,00/);
-    assert.match(await page.locator(`#v-ven [data-f="${today}"]`).innerText(),/−50,00/);
+    assert.match(await page.locator(`#v-ven [data-f="${today}"]`).innerText(),/10,00/);
+    assert.match(await page.locator(`#v-ven [data-f="${today}"]`).innerText(),/−5,00/);
     if(process.env.CONSOLIDATED_CALENDAR_SCREENSHOT)await page.screenshot({path:process.env.CONSOLIDATED_CALENDAR_SCREENSHOT,fullPage:true});
     await page.locator(`#v-ven [data-f="${today}"]`).click();
     const detail=await page.locator('#drawerHost').innerText();
     assert.match(detail,/FISTERRA SRL/);assert.match(detail,/FISTERRA CHILE S\.P\.A\./);
+    assert.match(detail,/USD 5,00/);
     await page.locator('#drawerHost [data-x].btn').click();
+    await page.evaluate(()=>{CONS.workspaces[1].state.data.CLI.rows[0].secondaryAmount=null;renderVen()});
+    assert.match(await page.locator(`#v-ven .day[data-f="${today}"]`).innerText(),/s\/d/);
+    await page.evaluate(()=>{CONS.workspaces[1].state.data.CLI.rows[0].secondaryAmount=6;renderVen()});
     await page.evaluate(()=>{
       const state=CONS.workspaces[1].state;
       const row=state.data.CLI.rows[0];
@@ -101,8 +118,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       renderVen();
     });
     const day=page.locator(`#v-ven .day[data-f="${today}"]`);
-    assert.match(await day.innerText(),/\+40,00/);
-    assert.doesNotMatch(await day.innerText(),/\+100,00/);
+    assert.match(await day.innerText(),/\+4,00/);
+    assert.doesNotMatch(await day.innerText(),/\+10,00/);
     await page.getByRole('tab',{name:'Documentos excluidos',exact:true}).click();
     assert.match(await page.locator('#v-exc').innerText(),/Factura excluida/);
     assert.equal(await page.getByRole('button',{name:'Reincorporar Factura excluida'}).count(),0);
