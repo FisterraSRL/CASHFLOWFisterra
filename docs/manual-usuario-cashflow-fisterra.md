@@ -74,7 +74,7 @@ Muestra saldo bancario, cobros y pagos próximos, atrasado neto, saldo mínimo p
 
 Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra **Comprobante** y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá **Excluir seleccionados** para retirar sus importes de la proyección.
 
-Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Una modificación queda guardada como cambio pendiente; no se envía a Finnegans automáticamente.
+Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas, marcá los documentos de la organización y usá **Mover seleccionados al**. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.
 
 ### Vencimientos
 

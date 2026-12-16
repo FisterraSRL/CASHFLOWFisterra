@@ -19,7 +19,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const f='2026-11-20';
       S.data.CLI.rows=[
         {s:'CLI',id:'CLI-with-id',asientoItemId:1369927,f,m:1000,c:'ARS',p:'Cliente mixto',doc:'Factura 1',cat:'Cobranza clientes'},
-        {s:'CLI',id:'CLI-without-id',f,m:2000,c:'ARS',p:'Cliente mixto',doc:'Factura 2',cat:'Cobranza clientes'}
+        {s:'CLI',id:'CLI-without-id',f,m:2000,c:'ARS',p:'Cliente mixto',doc:'Factura 2',cat:'Cobranza clientes'},
+        {s:'CLI',id:'CLI-second-id',asientoItemId:1369928,f,m:3000,c:'ARS',p:'Cliente mixto',doc:'Factura 4',cat:'Cobranza clientes'},
+        {s:'CLI',id:'CLI-third-id',asientoItemId:1369929,f,m:4000,c:'ARS',p:'Cliente mixto',doc:'Factura 5',cat:'Cobranza clientes'}
       ];
       S.data.PRV.rows=[{s:'PRV',id:'PRV-with-id',asientoItemId:1369953,f,m:-500,c:'ARS',p:'Proveedor',doc:'Factura 3',cat:'Proveedores'}];
       S.data.CHP.rows=[{s:'CHP',id:'CHP-without-id',f,m:-300,c:'ARS',p:'Cheque propio',doc:'Ch 10',cat:'Cheques emitidos'}];
@@ -31,14 +33,23 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       renderAll();
     });
     await page.locator('[data-t=flu]').click();
-    assert.equal(await page.locator('tr.doc input.dch[data-id]').count(),2);
+    assert.equal(await page.locator('tr.doc input.dch[data-id]').count(),4);
     for(const id of ['CLI-without-id','CHP-without-id','CHT-without-id']){
       assert.equal(await page.locator(`tr.doc input.dch[data-id="${id}"]`).count(),0,id);
     }
     assert.equal(await page.locator('input.dch[data-all]').count(),2);
-    const bulk=page.locator('input.dch[data-all]').first();
+    const bulk=page.getByLabel('Nueva fecha para documentos seleccionados de Cliente mixto',{exact:true});
+    assert.equal(await bulk.isDisabled(),true);
+    const first=page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 1',exact:true});
+    const second=page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 4',exact:true});
+    await first.check();
+    await second.check();
     await bulk.fill('2026-11-25');
-    await bulk.dispatchEvent('change');
+    assert.deepEqual(await page.evaluate(()=>({...S.ovr})),{'CLI-with-id':'2026-11-25','CLI-second-id':'2026-11-25'});
+    assert.equal(await page.locator('#v-flu input[data-id="CLI-third-id"]').inputValue(),'2026-11-20');
+    assert.equal(await page.locator('#v-flu input[data-id="PRV-with-id"]').inputValue(),'2026-11-20');
+    await first.uncheck();
+    await page.getByRole('button',{name:'Restablecer seleccionados',exact:true}).click();
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id']);
     await page.evaluate(()=>{
       setDate('CLI-without-id','2026-11-26');
@@ -48,7 +59,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id']);
     await page.locator('[data-t=ven]').click();
     await page.evaluate(()=>openDrawer('Prueba',allMovs(),''));
-    assert.equal(await page.locator('#drawerHost input.dch2').count(),2);
+    assert.equal(await page.locator('#drawerHost input.dch2').count(),4);
     for(const id of ['CLI-without-id','CHP-without-id','CHT-without-id']){
       assert.equal(await page.locator(`#drawerHost input.dch2[data-id="${id}"]`).count(),0,id);
     }
@@ -63,7 +74,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.dateChanges).sort()),['CLI|1369927','PRV|1369953']);
     await page.evaluate(()=>{
       const rows=S.data.CLI.rows.map(r=>({...r,id:r.id==='CLI-with-id'?'CLI-new-row':r.id}));
-      ensureDateChanges();clearOvr('CLI');restorePendingDates('CLI',rows);S.data.CLI.rows=rows;save();renderAll();
+      ensureDateChanges();prepareSourceReplacement('CLI');restorePendingDates('CLI',rows);S.data.CLI.rows=rows;save();renderAll();
     });
     assert.equal(await page.evaluate(()=>S.ovr['CLI-new-row']),'2026-11-25');
     assert.equal(await page.evaluate(()=>S.ovr['CLI-without-id']),undefined);
