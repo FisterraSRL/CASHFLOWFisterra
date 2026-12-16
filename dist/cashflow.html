@@ -215,6 +215,18 @@ th,td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;te
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--panel2);position:sticky;top:0}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1;min-width:190px;border-right:1px solid var(--line)}
 th:first-child{background:var(--panel2);z-index:2}
+.date-change-tabs{margin-bottom:10px}
+.date-change-tabs button[aria-selected="true"]{background:var(--fs-gradient-navy-solid);color:var(--accent-ink)}
+.date-change-tabs button:focus-visible{outline-offset:-3px}
+.date-change-grid{--row-height:36px;max-height:calc(31 * var(--row-height) + 2px);overflow:auto;overscroll-behavior:contain}
+.date-change-grid th,.date-change-grid td{height:var(--row-height);padding-block:3px}
+.date-change-grid td:first-child{position:static;min-width:auto}
+.date-change-grid th:first-child{left:auto;min-width:auto}
+.date-change-grid td:nth-child(2),.date-change-grid th:nth-child(2){text-align:left}
+.date-change-grid .btn{padding:4px 10px}
+.date-change-results{margin:0 0 10px}
+.date-change-results ul{max-height:12rem;overflow:auto}
+@media(max-width:700px){.date-change-grid{max-height:min(70vh,calc(31 * var(--row-height) + 2px))}}
 tr.sec td{font-weight:700;background:var(--accent-soft)} tr.sec td:first-child{background:var(--accent-soft)}
 tr.tot td{font-weight:700} tr.saldo td{font-weight:700;border-top:2px solid var(--ink2)}
 tr.saldo td{background:var(--brand);color:#fff;border-top-color:var(--brand)}
@@ -387,7 +399,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.46">v1.0.46</span>
+    <span class="app-version" aria-label="Versión 1.0.47">v1.0.47</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -457,7 +469,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.46</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.47</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -1705,6 +1717,8 @@ function restoreReportFilters(){
 const REPORT_STATE=restoreReportFilters();
 const API_BATCH={busy:false,message:'',error:false,results:[]};
 const DATE_SEND={busy:false,message:'',error:false,results:[]};
+let dateChangeTab='pending';
+const dateChangeScroll={pending:0,sent:0};
 const PROJECTION_SOURCES=['CLI','PRV','CHP','CHT'];
 function sourceHealth(){
   const today=reportToday(),dates=new Set(),issues=[],rows=[];
@@ -1740,11 +1754,52 @@ function sourceHealthSection(){
 }
 function pendingDatesSection(){
   const changes=Object.entries(S.dateChanges||{}).filter(([,r])=>r&&['CLI','PRV'].includes(r.source)).sort((a,b)=>String(a[1].changedAt||'').localeCompare(String(b[1].changedAt||'')));
-  const pending=changes.filter(([,r])=>r.status!=='sent').length,sent=changes.length-pending;
-  return `<div class="card" style="margin-bottom:16px"><div class="toolbar"><div><h2>Fechas para Finnegans</h2><p class="sub">Los cambios se guardan en esta instalación con su AsientoItemID. Solo se envían al pulsar el botón; Finnegans debe responder RESULTADO: OK para marcarlos como enviados.</p></div><button type="button" class="btn pri" id="sendPendingDates"${!pending||DATE_SEND.busy||API_BATCH.busy?' disabled':''}>${DATE_SEND.busy?'Enviando…':'Enviar pendientes a Finnegans'}</button></div>
-  <p class="note"><b>${pending} pendiente${pending===1?'':'s'}</b> · ${sent} enviado${sent===1?'':'s'}.</p><div class="msg${DATE_SEND.error?' err':''}" role="status" aria-live="polite">${esc(DATE_SEND.message)}</div>
-  ${DATE_SEND.results.length?`<ul class="note">${DATE_SEND.results.map(r=>`<li>${esc(r.document)}: ${esc(r.message)}</li>`).join('')}</ul>`:''}
-  ${changes.length?`<div class="tblwrap"><table><thead><tr><th>Fuente</th><th>Empresa · organización</th><th>Comprobante</th><th>AsientoItemID</th><th>Fecha original</th><th>Fecha Cashflow</th><th>Estado</th><th></th></tr></thead><tbody>${changes.map(([key,r])=>`<tr><td>${r.source==='CLI'?'Clientes':'Proveedores'}</td><td>${esc([r.company,r.organization].filter(Boolean).join(' · '))}</td><td>${esc(r.document)}</td><td>${esc(r.asientoItemId)}</td><td>${esc(fd(r.originalDate))}</td><td><b>${esc(fd(r.date))}</b></td><td>${r.status==='sent'?'Enviado':'Pendiente'}</td><td>${r.status==='sent'?'':`<button type="button" class="btn" data-discard-date="${esc(key)}" aria-label="Descartar cambio de ${esc(r.document)}"${DATE_SEND.busy?' disabled':''}>Descartar</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="note">No hay cambios de fecha registrados.</p>'}</div>`;
+  const pending=changes.filter(([,r])=>r.status!=='sent');
+  const sent=changes.filter(([,r])=>r.status==='sent');
+  const tabs=[{id:'pending',label:'Pendientes',rows:pending},{id:'sent',label:'Enviadas',rows:sent}];
+  return `<div class="card" style="margin-bottom:16px"><div class="toolbar"><div><h2>Fechas para Finnegans</h2><p class="sub">Los cambios se guardan en esta instalación con su AsientoItemID. Se envían al pulsar el botón y pasan a Enviadas cuando Finnegans confirma con RESULTADO: OK.</p></div><button type="button" class="btn pri" id="sendPendingDates"${!pending.length||DATE_SEND.busy||API_BATCH.busy?' disabled':''}>${DATE_SEND.busy?'Enviando…':'Enviar pendientes a Finnegans'}</button></div>
+  <div class="msg${DATE_SEND.error?' err':''}" role="status" aria-live="polite">${esc(DATE_SEND.message)}</div>
+  ${DATE_SEND.results.length?`<details class="note date-change-results"><summary>Detalle del envío</summary><ul>${DATE_SEND.results.map(r=>`<li>${esc(r.document)}: ${esc(r.message)}</li>`).join('')}</ul></details>`:''}
+  <div class="seg date-change-tabs" role="tablist" aria-label="Fechas para Finnegans">
+  ${tabs.map(({id,label,rows})=>`<button type="button" role="tab" id="date-change-tab-${id}" data-date-change-tab="${id}" aria-controls="date-change-panel-${id}" aria-selected="${id===dateChangeTab}" tabindex="${id===dateChangeTab?0:-1}">${label} (${rows.length})</button>`).join('')}
+  </div>
+  ${tabs.map(({id,label,rows})=>`<div role="tabpanel" id="date-change-panel-${id}" aria-labelledby="date-change-tab-${id}"${id===dateChangeTab?'':' hidden'}>${rows.length?`
+  <div class="tblwrap date-change-grid" data-date-change-grid="${id}" role="region" aria-label="Cambios de fecha: ${label.toLowerCase()}" tabindex="0">
+  <table><thead><tr><th scope="col">Fuente</th><th scope="col">Empresa · organización</th><th scope="col">Comprobante</th><th scope="col">AsientoItemID</th><th scope="col">Fecha original</th><th scope="col">Fecha Cashflow</th>${id==='pending'?'<th scope="col">Acción</th>':''}</tr></thead>
+  <tbody>${rows.map(([key,r])=>`<tr><td>${r.source==='CLI'?'Clientes':'Proveedores'}</td><td>${esc([r.company,r.organization].filter(Boolean).join(' · '))}</td><td>${esc(r.document)}</td><td>${esc(r.asientoItemId)}</td><td>${esc(fd(r.originalDate))}</td><td><b>${esc(fd(r.date))}</b></td>${id==='pending'?`<td><button type="button" class="btn" data-discard-date="${esc(key)}" aria-label="Descartar cambio de ${esc(r.document)}"${DATE_SEND.busy?' disabled':''}>Descartar</button></td>`:''}</tr>`).join('')}</tbody></table></div>`:`<p class="note">${id==='pending'?'No hay fechas pendientes.':'No hay fechas enviadas.'}</p>`}</div>`).join('')}</div>`;
+}
+function bindDateChangeTabs(view){
+  const tabs=[...view.querySelectorAll('[data-date-change-tab]')];
+  const grids=[...view.querySelectorAll('[data-date-change-grid]')];
+  const restoreScroll=()=>{
+    const grid=grids.find(element=>element.dataset.dateChangeGrid===dateChangeTab);
+    if(grid)grid.scrollTop=dateChangeScroll[dateChangeTab];
+  };
+  const select=tab=>{
+    dateChangeTab=tab.dataset.dateChangeTab;
+    for(const item of tabs){
+      const active=item===tab;
+      item.setAttribute('aria-selected',active);
+      item.tabIndex=active?0:-1;
+      document.getElementById(item.getAttribute('aria-controls')).hidden=!active;
+    }
+    restoreScroll();
+    tab.focus();
+  };
+  for(const [index,tab] of tabs.entries()){
+    tab.onclick=()=>select(tab);
+    tab.onkeydown=event=>{
+      const target={ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
+      if(!Number.isInteger(target))return;
+      event.preventDefault();
+      select(tabs[target]);
+    };
+  }
+  for(const grid of grids)grid.onscroll=()=>{
+    const status=grid.dataset.dateChangeGrid;
+    if(status===dateChangeTab)dateChangeScroll[status]=grid.scrollTop;
+  };
+  restoreScroll();
 }
 async function saveDateChangesNow(){
   if(WORKSPACE.mode==='local')return;
@@ -1982,6 +2037,7 @@ function renderDat(){
   if($('#testSharedConnection'))$('#testSharedConnection').onclick=testSharedConnection;
   if($('#workspaceSaveNow'))$('#workspaceSaveNow').onclick=()=>{WORKSPACE.dirty=true;flushWorkspaceSave()};
   if($('#workspaceSignOut'))$('#workspaceSignOut').onclick=()=>{try{sessionStorage.removeItem('cf-access-key-v1')}catch{}location.reload()};
+  bindDateChangeTabs(v);
   $('#sendPendingDates').onclick=sendPendingDates;
   v.querySelectorAll('[data-discard-date]').forEach(button=>button.onclick=()=>{const key=button.dataset.discardDate,change=S.dateChanges[key];if(!change||change.status==='sent')return;
     if(change.lastSentDate){change.date=change.lastSentDate;change.status='sent'}else delete S.dateChanges[key];

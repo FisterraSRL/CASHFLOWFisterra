@@ -32,8 +32,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.equal(calls.length,2);assert.equal(calls[0].access_token,'test.token');
     assert.deepEqual(await page.evaluate(()=>[S.dateChanges['CLI|1369927'].status,S.dateChanges['PRV|1369953'].status]),['sent','pending']);
     assert.equal(await page.evaluate(()=>S.ovr['CLI-one']),'2026-11-25');
-    assert.match(await page.locator('#v-dat').innerText(),/1 pendiente · 1 enviado/);
-    await page.evaluate(()=>{const rows=S.data.CLI.rows.map(r=>({...r,id:'CLI-refreshed'}));clearOvr('CLI');restorePendingDates('CLI',rows);S.data.CLI.rows=rows;renderAll()});
+    const pending=page.getByRole('tab',{name:/^Pendientes \(/}),sent=page.getByRole('tab',{name:/^Enviadas \(/});
+    const pendingPanel=page.locator('#date-change-panel-pending'),sentPanel=page.locator('#date-change-panel-sent');
+    assert.equal(await pending.innerText(),'Pendientes (1)');
+    assert.equal(await sent.innerText(),'Enviadas (1)');
+    assert.equal(await pendingPanel.getByText('Factura 2',{exact:true}).isVisible(),true);
+    assert.equal(await pendingPanel.getByText('Factura 1',{exact:true}).count(),0);
+    await sent.click();
+    assert.equal(await sentPanel.getByText('Factura 1',{exact:true}).isVisible(),true);
+    assert.equal(await sentPanel.getByRole('button',{name:/Descartar/}).count(),0);
+    assert.equal(await pendingPanel.isVisible(),false);
+    await sent.press('ArrowLeft');
+    assert.equal(await pending.getAttribute('aria-selected'),'true');
+    await page.evaluate(()=>{const rows=S.data.CLI.rows.map(r=>({...r,id:'CLI-refreshed'}));prepareSourceReplacement('CLI');restorePendingDates('CLI',rows);S.data.CLI.rows=rows;renderAll()});
     assert.equal(await page.evaluate(()=>S.ovr['CLI-refreshed']),'2026-11-25');
     await page.evaluate(()=>setDate('CLI-refreshed','2026-11-28'));
     assert.equal(await page.evaluate(()=>S.dateChanges['CLI|1369927'].status),'pending');
@@ -43,6 +54,27 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await page.evaluate(()=>S.dateChanges['CLI|1369927'].date),'2026-11-20');
     await page.evaluate(()=>setDate('CLI-refreshed','2026-11-25'));
     assert.equal(await page.evaluate(()=>S.dateChanges['CLI|1369927'].status),'sent');
+    await page.evaluate(()=>{
+      for(let i=0;i<40;i++){
+        const id=1500000+i;
+        S.dateChanges['CLI|'+id]={...S.dateChanges['CLI|1369927'],asientoItemId:id,document:'Enviada '+i};
+        S.dateChanges['PRV|'+id]={...S.dateChanges['PRV|1369953'],asientoItemId:id,document:'Pendiente '+i};
+      }
+      renderDat();
+    });
+    const grid=pendingPanel.locator('.date-change-grid');
+    assert.equal(await grid.locator('tbody tr').count(),41);
+    const size=await grid.evaluate(el=>({
+      actual:el.clientHeight-el.querySelector('thead').offsetHeight,
+      expected:el.querySelector('tbody tr').offsetHeight*30,
+      overflow:el.scrollHeight>el.clientHeight
+    }));
+    assert.ok(size.overflow&&Math.abs(size.actual-size.expected)<=3,JSON.stringify(size));
+    await grid.evaluate(el=>{el.scrollTop=160;el.dispatchEvent(new Event('scroll'))});
+    await sent.click();
+    assert.equal(await sentPanel.locator('.date-change-grid').evaluate(el=>el.scrollTop),0);
+    await pending.click();
+    assert.equal(await grid.evaluate(el=>el.scrollTop),160);
     assert.deepEqual(errors,[]);
     console.log(JSON.stringify({manualOnly:true,exactConfirmationRequired:true,failedChangeRetained:true,sentDateSurvivesRefresh:true,newChangeRequeues:true,noPageErrors:true}));
   }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
