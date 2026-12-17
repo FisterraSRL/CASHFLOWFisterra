@@ -344,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.58">v1.0.58</span>
+    <span class="app-version" aria-label="Versión 1.0.59">v1.0.59</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -892,11 +892,20 @@ function renderConsolidatedFlu(ids){
 }
 
 function usdAuditAmount(amount,currency){
-  return Number.isFinite(amount)?[currency,quoteFormat.format(amount)].filter(Boolean).join(' '):'s/d';
+  const value=tM(amount);
+  if(value==='s/d'||value==='–')return value;
+  const scale={K:'mil',M:'millones'}[AMOUNT_UNIT];
+  return [currency,value,scale].filter(Boolean).join(' ');
 }
 function usdAuditFormula(entry){
   const original=usdAuditAmount(entry.source,entry.currency),usd=usdAuditAmount(entry.usd,'USD');
-  if(entry.rate)return `${original} ÷ ${quoteFormat.format(entry.rate)} ${entry.currency}/USD = ${usd}`;
+  if(entry.rate){
+    const rateFormat=AMOUNT_UNIT==='ARS0'?nf0:AMOUNT_UNIT==='ARS'?nf2:quoteFormat;
+    const rate=rateFormat.format(entry.rate);
+    const reference=Number(rate.replaceAll('.','').replace(',','.'))===0?quoteFormat.format(entry.rate):rate;
+    const separator=AMOUNT_UNIT==='ARS'&&entry.rate===Number(entry.rate.toFixed(2))?'=':'≈';
+    return `${original} ÷ ${reference} ${entry.currency}/USD ${separator} ${usd}`;
+  }
   if(entry.method==='direct')return `${entry.currency==='USD'?'':original+' · '}${usd} · importe informado`;
   if(entry.method==='noBalance')return 'Falta el saldo al corte';
   if(entry.method==='missing')return `${original} · Sin conversión disponible`;

@@ -124,6 +124,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await auditIcon.focus();
     await audit.waitFor({state:'visible'});
     await auditIcon.press('Escape');
+    for(const [mode,expected,formula] of [
+      ['ARS0','305','CLP 60 ÷ 10 CLP/USD ≈ USD 6'],
+      ['K','0,305','CLP 0,06 mil ÷ 10,00 CLP/USD ≈ USD 0,006 mil'],
+      ['M','0,000305','CLP 0,00006 millones ÷ 10,00 CLP/USD ≈ USD 0,000006 millones']
+    ]){
+      await page.locator('#pAmounts').selectOption(mode);
+      assert.equal((await closing.locator('td').last().innerText()).replace('ⓘ','').trim(),expected);
+      await auditIcon.focus();
+      await audit.waitFor({state:'visible'});
+      assert.ok((await audit.innerText()).includes(formula));
+      await auditIcon.press('Escape');
+    }
+    await page.locator('#pAmounts').selectOption('ARS');
     assert.equal(quoteRequests,1);
     if(process.env.CONSOLIDATED_SCREENSHOT)await page.screenshot({path:process.env.CONSOLIDATED_SCREENSHOT,fullPage:true});
     await page.locator('nav.tabs button[data-t="ven"]').click();
