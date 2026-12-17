@@ -50,8 +50,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.equal(await control.inputValue(),'250,25');
     await page.evaluate(()=>{S.data.BCO.rows[0].m=600;S.data.BCO.rows[0].id='BCO-1-reconsultado';save();renderAll()});
     assert.equal(await page.evaluate(()=>openingBalance()),1270.25);
-    const consolidated=await page.evaluate(()=>consolidatedCompanyFlow({company:{name:'Empresa A'},state:S},['ATR',...periods(),'POST']).opening);
-    assert.equal(consolidated,1270.25);
+    const consolidated=await page.evaluate(()=>{
+      FINNEGANS_FX.data={results:[{date:reportToday(),countryCode:'ARG',companies:[{id:'a',principalCurrency:'PES'}],quotes:[{rate:1000}]}]};
+      return consolidatedCompanyFlow({company:{id:'a',name:'Empresa A'},state:S},['ATR',...periods(),'POST']).opening;
+    });
+    assert.ok(Math.abs(consolidated-1.27025)<1e-9);
     await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
     assert.deepEqual(await page.locator('#v-flu tr[data-opening-bank] td:first-child').allTextContents(),['Banco A','Banco B']);
     await page.evaluate(()=>{S.ref=addD(reportToday(),1);renderAll()});

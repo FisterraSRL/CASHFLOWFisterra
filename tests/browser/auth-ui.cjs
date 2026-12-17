@@ -34,7 +34,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       const state=(name,saldo,cobro,pago)=>({saldo,saldoFecha:today,saldoManualSet:true,tc:1000,fx:{CLP:2},data:{
         CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',principalAmount:cobro,secondaryAmount:name===second.name?null:cobro/10}],at:today},
         PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS',secondaryAmount:-pago/10}],at:today},
-        CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},BCO:{rows:[]},
+        CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},
+        BCO:{at:today,rows:[{account:'CC USD',bank:'Banco de prueba',c:'USD',m:saldo}]},
         EJC:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:cobro,p:'Cliente',doc:'COBRO',cat:'Cobranza clientes',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:cobro}],applications:[{mes:today.slice(0,7),f:today,imp:9,p:'Cliente',doc:'COBRO',appliedDoc:'FACTURA'}]},
         EJP:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:pago,p:'Proveedor',doc:'PAGO',cat:'Proveedores',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:pago}]}}});
       return json(200,{workspaces:[{company,updatedAt:null,state:state(company.name,100,40,20)},{company:second,updatedAt:null,state:state(second.name,200,60,30)}]});
@@ -101,7 +102,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.waitForFunction(()=>FINNEGANS_FX.data?.results?.length===1);
     const flow=await page.locator('#v-flu').innerText();
     assert.match(flow,/FISTERRA SRL/);assert.match(flow,/FISTERRA CHILE S\.P\.A\./);
-    assert.match(flow,/Clientes y Proveedores en USD/);assert.match(flow,/10,00/);
+    assert.match(flow,/empresas · USD/);assert.match(flow,/10,00/);
+    const opening=page.getByRole('row').filter({has:page.getByText('Saldo inicial',{exact:true})});
+    assert.match(await opening.innerText(),/300,00/);
+    assert.equal(await page.locator('#v-flu tr[data-opening-bank]').count(),2);
+    const closing=page.getByRole('row').filter({has:page.getByText('Saldo final',{exact:true})});
+    assert.match(await closing.innerText(),/305,00/);
     assert.equal(quoteRequests,1);
     if(process.env.CONSOLIDATED_SCREENSHOT)await page.screenshot({path:process.env.CONSOLIDATED_SCREENSHOT,fullPage:true});
     await page.locator('nav.tabs button[data-t="ven"]').click();

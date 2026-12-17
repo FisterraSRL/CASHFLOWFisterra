@@ -340,7 +340,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.54">v1.0.54</span>
+    <span class="app-version" aria-label="Versión 1.0.55">v1.0.55</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -625,24 +625,26 @@ function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=rep
     const company=result.companies.find(entry=>entry.id===companyId);
     if(!company)continue;
     const currency=reportingCurrency(company.principalCurrency);
+    const rateCurrency=({ARG:'ARS',AR:'ARS',CHL:'CLP',CL:'CLP',COL:'COP',CO:'COP',MEX:'MXN',MX:'MXN',USA:'USD',US:'USD'})[String(result.countryCode||'').toUpperCase()]||currency;
     const rates=new Set((result.date===today?result.quotes||[]:[]).map(quote=>quote.rate??quote.sell).filter(rate=>Number.isFinite(rate)&&rate>0));
-    return {currency,rate:rates.size===1?[...rates][0]:null};
+    return {currency,rateCurrency,rate:rates.size===1?[...rates][0]:null};
   }
   return null;
 }
 function secondaryProjectionAmount(row,quote){
   const secondaryCurrency=reportingCurrency(row.secondaryCurrency);
   if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return row.secondaryAmount;
-  const originalCurrency=reportingCurrency(row.c);
+  const originalCurrency=row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c);
   if(originalCurrency==='USD'){
     if(Number.isFinite(row.transactionAmount))return row.transactionAmount;
     if(Number.isFinite(row.m))return row.m;
   }
-  const principalCurrency=reportingCurrency(row.principalCurrency);
-  if((principalCurrency||quote?.currency)==='USD'&&Number.isFinite(row.principalAmount))return row.principalAmount;
-  if(!quote?.currency||!(quote.rate>0)||principalCurrency&&principalCurrency!==quote.currency)return NaN;
-  const principal=Number.isFinite(row.principalAmount)?row.principalAmount:originalCurrency===quote.currency?row.m:NaN;
-  return Number.isFinite(principal)?principal/quote.rate:NaN;
+  const principalCurrency=reportingCurrency(row.principalCurrency)||quote?.currency;
+  if(principalCurrency==='USD'&&Number.isFinite(row.principalAmount))return row.principalAmount;
+  if(row.principalAmount===0||!Number.isFinite(row.principalAmount)&&row.m===0)return 0;
+  if(!quote?.rateCurrency||!(quote.rate>0))return NaN;
+  if(principalCurrency===quote.rateCurrency&&Number.isFinite(row.principalAmount))return row.principalAmount/quote.rate;
+  return originalCurrency===quote.rateCurrency&&Number.isFinite(row.m)?row.m/quote.rate:NaN;
 }
 const isIn=cat=>CATS_IN.includes(cat);
 function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
@@ -658,7 +660,7 @@ function bankAccounts(state,cutoff){
 }
 function openingByBank(entries){
   const totals=new Map();
-  for(const {name,value} of entries)totals.set(name,(totals.get(name)||0)+value);
+  for(const {name,value} of entries)totals.set(name,(totals.get(name)??0)+value);
   return [...totals].sort(([a],[b])=>a.localeCompare(b,'es')).map(([name,value])=>({name,value}));
 }
 function bankBalance(){
@@ -766,42 +768,45 @@ function bindConsolidatedPicker(){
   });
   if($('#consRefresh'))$('#consRefresh').onclick=()=>{CONS.key='';CONS.workspaces=null;CONS.error='';renderConsolidatedTab()};
 }
-function consolidatedCompanyFlow(workspace,cols,{secondary=false}={}){
+function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
-  const rate=c=>c==='ARS'?1:c==='USD'?Number(state.tc):Number(state.fx?.[c]);
-  const quote=secondary?companyQuote(company.id):null;
-  const amount=secondary?r=>secondaryProjectionAmount(r,quote):r=>Number(r.m)*rate(r.c||'ARS');
+  const quote=companyQuote(company.id);
+  const amount=row=>secondaryProjectionAmount(row,quote);
   const raw=[];
-  for(const k of secondary?['CLI']:['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
+  for(const k of ['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
   const providers=source.PRV?.rows||[],providerGroups=new Map();
   for(const r of providers){const key=[r.cat,r.company,r.p].join('|');if(!providerGroups.has(key))providerGroups.set(key,[]);providerGroups.get(key).push(r)}
-  for(const list of providerGroups.values()){const total=list.reduce((sum,r)=>sum+amount(r),0);if(total<=0||secondary&&!Number.isFinite(total))raw.push(...list)}
-  if(!secondary)for(const r of source.CHT?.rows||[])if(!r.conciliado&&(r.e==='En Cartera'||r.e==='Cheque Depositado'&&/depositar/i.test(r.x||'')&&(state.ovr?.[r.id]||r.f)>=S.ref))raw.push({...r,cat:r.e==='En Cartera'?'Cheques en cartera':'Cheques depositados'});
+  for(const list of providerGroups.values()){const total=list.reduce((sum,r)=>sum+amount(r),0);if(total<=0||!Number.isFinite(total))raw.push(...list)}
+  for(const r of source.CHT?.rows||[]){
+    const date=state.ovr?.[r.id]||r.f;
+    if(!r.conciliado&&(r.e==='En Cartera'||r.e==='Cheque Depositado'&&/depositar/i.test(r.x||'')&&date>=S.ref))raw.push({...r,cat:r.e==='En Cartera'?'Cheques en cartera':'Cheques depositados'});
+  }
   const excludedKeys=new Set(excludedDocuments(state).map(entry=>entry.key));
   const movements=raw.filter(r=>!excludedKeys.has(documentKey(r))).map(r=>({...r,f:state.ovr?.[r.id]||r.f})).filter(r=>
     S.incChq||!(r.s==='CHP'&&r.f<S.ref));
-  const accounts=bankAccounts(state,S.ref);
-  const needed=[...movements,...providers,...accounts].map(r=>r.c||'ARS');
-  const missing=secondary?[]:[...new Set(needed.filter(c=>!(rate(c)>0)))];
-  if(missing.length)warnings.push(`${company.name}: faltan cotizaciones de ${missing.join(', ')}.`);
-  const needsQuote=secondary&&movements.some(r=>!Number.isFinite(amount(r)));
-  if(needsQuote)warnings.push(`${company.name}: hay documentos sin importe en USD ni una conversión disponible. Revisá el importe principal y la cotización de su país.`);
-  let opening=null,banks=[];
-  if(!secondary&&accounts.length&&accounts.every(row=>rate(row.c||'ARS')>0)){
-    banks=accounts.map(row=>openingBankEntry(row,amount(row)));
-    opening=banks.reduce((sum,row)=>sum+row.value,0);
-  }else if(!secondary&&state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
-    opening=Number(state.saldo)||0;
-    banks=[{name:'Saldo manual sin desglose',value:opening}];
+  const missingMovement=movements.some(row=>!Number.isFinite(amount(row)));
+  if(missingMovement)warnings.push(`${company.name}: hay movimientos sin importe en USD ni conversión disponible.`);
+  let opening=NaN,banks=[],missingOpeningConversion=false;
+  if(includeOpening){
+    const accounts=bankAccounts(state,S.ref);
+    if(accounts.length){
+      banks=accounts.map(row=>openingBankEntry(row,amount({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel})));
+    }else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
+      banks=[{name:'Saldo manual en ARS',value:amount({m:state.saldo,c:'ARS'})}];
+    }
+    if(banks.length){
+      opening=banks.reduce((sum,row)=>sum+row.value,0);
+      missingOpeningConversion=!Number.isFinite(opening);
+      if(missingOpeningConversion)warnings.push(`${company.name}: hay saldos bancarios que no se pueden convertir con la cotización de su país.`);
+    }else warnings.push(`${company.name}: falta el saldo bancario al ${fd(S.ref)}.`);
   }
-  else if(!secondary)warnings.push(`${company.name}: falta el saldo bancario al ${fd(S.ref)}.`);
-  for(const k of secondary?['CLI','PRV']:['CLI','PRV','CHP','CHT']){const d=source[k];if(!d?.rows?.length&&d?.lastCheck?.status!=='empty')warnings.push(`${company.name}: ${SRC[k].n} sin datos.`);else if(d.at&&d.at!==reportToday())warnings.push(`${company.name}: ${SRC[k].n} al ${fd(d.at)}.`)}
+  for(const k of ['CLI','PRV','CHP','CHT']){const d=source[k];if(!d?.rows?.length&&d?.lastCheck?.status!=='empty')warnings.push(`${company.name}: ${SRC[k].n} sin datos.`);else if(d.at&&d.at!==reportToday())warnings.push(`${company.name}: ${SRC[k].n} al ${fd(d.at)}.`)}
   const cells=Object.fromEntries(cols.map(c=>[c,{in:0,out:0,cats:{}}]));
-  if(!missing.length)for(const r of movements){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.f))continue;const c=bucket(r),v=amount(r),cell=cells[c];if(!secondary&&!Number.isFinite(v))continue;cell[isIn(r.cat)?'in':'out']+=v;cell.cats[r.cat]=(cell.cats[r.cat]??0)+v}
+  for(const r of movements){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.f))continue;const c=bucket(r),v=amount(r),cell=cells[c];cell[isIn(r.cat)?'in':'out']+=v;cell.cats[r.cat]=(cell.cats[r.cat]??0)+v}
   let running=opening;
-  for(const c of cols){cells[c].opening=running;running=running===null||missing.length?null:running+cells[c].in+cells[c].out;cells[c].closing=running}
-  return {company,opening,banks,cells,warnings,needsQuote,updatedAt:workspace.updatedAt,missingFx:missing.length>0,
-    movements:missing.length?[]:movements.map(r=>({...r,originalSource:r.s,s:'CON',id:company.id+'|'+r.id,m:amount(r),c:secondary?'USD':'ARS',company:company.name}))};
+  for(const c of cols){cells[c].opening=running;running+=cells[c].in+cells[c].out;cells[c].closing=running}
+  return {company,opening,banks,cells,warnings,needsQuote:missingMovement||missingOpeningConversion,
+    movements:movements.map(r=>({...r,originalSource:r.s,s:'CON',id:company.id+'|'+r.id,m:amount(r),c:'USD',company:company.name}))};
 }
 async function loadConsolidated(ids,key){
   CONS.busy=true;CONS.error='';
@@ -822,24 +827,29 @@ function renderConsolidatedFlu(ids){
   if(CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los datos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
-  const cols=['ATR',...periods(),'POST'],list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,cols,{secondary:true}));
+  const cols=['ATR',...periods(),'POST'],list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,cols));
   const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
-  const total=Object.fromEntries(cols.map(c=>[c,{in:list.reduce((sum,x)=>sum+x.cells[c].in,0),out:list.reduce((sum,x)=>sum+x.cells[c].out,0),cats:{}}]));
+  const sum=(column,field)=>list.reduce((total,company)=>total+company.cells[column][field],0);
+  const total=Object.fromEntries(cols.map(c=>[c,{in:sum(c,'in'),out:sum(c,'out'),cats:{}}]));
   for(const c of cols)for(const x of list)for(const [cat,value]of Object.entries(x.cells[c].cats))total[c].cats[cat]=(total[c].cats[cat]??0)+value;
   const head=c=>c==='ATR'?'Atrasado':c==='POST'?'Posterior':plabel(c);
-  const line=(label,values,cls='')=>`<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${tM(values(c))}</td>`).join('')}<td>${tM(cols.reduce((sum,c)=>sum+values(c),0))}</td></tr>`;
+  const line=(label,values,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0))=>`<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${tM(values(c))}</td>`).join('')}<td>${tM(totalValue)}</td></tr>`;
+  const bankEntries=list.flatMap(company=>company.banks.map(bank=>({...bank,name:company.company.name+' · '+bank.name})));
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
-  v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · Clientes y Proveedores en USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
+  v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  ${line('Saldo inicial',c=>sum(c,'opening'),'tot',sum(cols[0],'opening'))}
+  ${bankOpeningRows(bankEntries,cols.length)}
   ${line('Ingresos',c=>total[c].in,'sec')}
   ${list.map(x=>line(x.company.name,c=>x.cells[c].in,'subrow')).join('')}
   ${CATS_IN.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,'subrow')).join('')}
   ${line('Egresos',c=>total[c].out,'sec')}
   ${list.map(x=>line(x.company.name,c=>x.cells[c].out,'subrow')).join('')}
   ${CATS_OUT.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,'subrow')).join('')}
-  ${line('Flujo neto de Clientes y Proveedores',c=>total[c].in+total[c].out,'tot')}
+  ${line('Flujo neto',c=>total[c].in+total[c].out,'tot')}
+  ${line('Saldo final',c=>sum(c,'closing'),'tot',sum(cols.at(-1),'closing'))}
   </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p></div>`;
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
@@ -1222,7 +1232,7 @@ function renderConsolidatedVen(ids){
   if(CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los vencimientos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
-  const list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,['ATR',...periods(),'POST'],{secondary:true}));
+  const list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,['ATR',...periods(),'POST'],{includeOpening:false}));
   const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
   const all=list.flatMap(c=>c.movements).filter(r=>S.calF==='all'||(S.calF==='in'?isIn(r.cat):!isIn(r.cat)));
@@ -1236,7 +1246,7 @@ function renderConsolidatedVen(ids){
   let agenda='';for(let i=0;i<14;i++){const f=addD(today,i),rows=[...(byDay[f]||[])].sort((a,b)=>a.m-b.m);if(!rows.length)continue;const g=agg(f);
     agenda+=`<div><div class="dh"><span>${DOW[D(f).getUTCDay()]} ${fd(f)}${i===0?' · hoy':''}</span><span><span class="${g.income<0?'neg':'pos'}">${showAmount(g.income)?(g.income>0?'+':'')+tM(g.income):'–'}</span> · <span class="${g.expenses>0?'pos':'neg'}">${tM(g.expenses)}</span> ${projectionUnit('USD')}</span></div>${rows.slice(0,6).map(consolidatedItemHTML).join('')}${rows.length>6?`<button class="btn" data-f="${f}" style="margin-top:6px">Ver los ${rows.length}</button>`:''}</div>`}
   const month=MES[mm-1]+' '+yy;
-  v.innerHTML=picker+`<div class="toolbar"><div><div class="h2">Vencimientos consolidados</div><div class="note">${list.length} empresas · Clientes y Proveedores en ${projectionUnit('USD')}</div></div>${quoteControl}</div>${warnings.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>Revisá las fuentes y fechas de las empresas seleccionadas.</span></div><details class="card"><summary>Ver ${warnings.length} observaciones</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}<div class="grid2"><div class="card"><div class="toolbar"><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="cPrev" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:90px;text-align:center;text-transform:capitalize">${month}</div><button class="btn" id="cNext" aria-label="Mes siguiente">›</button><button class="btn" id="cHoy">Hoy</button></div><div class="seg" id="cF"><button data-v="all">Todo</button><button data-v="in">Cobros</button><button data-v="out">Pagos</button></div></div><div class="cal">${['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div><p class="note" style="margin-top:8px">Los días anteriores a hoy (${fd(today)}) con fondo rojo tienen vencimientos pendientes.</p></div><div class="card"><h2>Agenda conjunta de los próximos 14 días</h2><p class="sub">Pagos primero, con la empresa identificada en cada documento</p><div class="agenda">${agenda||'<p class="note">Sin vencimientos.</p>'}</div></div></div>`;
+  v.innerHTML=picker+`<div class="toolbar"><div><div class="h2">Vencimientos consolidados</div><div class="note">${list.length} empresas · Movimientos en ${projectionUnit('USD')}</div></div>${quoteControl}</div>${warnings.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>Revisá las fuentes y fechas de las empresas seleccionadas.</span></div><details class="card"><summary>Ver ${warnings.length} observaciones</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}<div class="grid2"><div class="card"><div class="toolbar"><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="cPrev" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:90px;text-align:center;text-transform:capitalize">${month}</div><button class="btn" id="cNext" aria-label="Mes siguiente">›</button><button class="btn" id="cHoy">Hoy</button></div><div class="seg" id="cF"><button data-v="all">Todo</button><button data-v="in">Cobros</button><button data-v="out">Pagos</button></div></div><div class="cal">${['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div><p class="note" style="margin-top:8px">Los días anteriores a hoy (${fd(today)}) con fondo rojo tienen vencimientos pendientes.</p></div><div class="card"><h2>Agenda conjunta de los próximos 14 días</h2><p class="sub">Pagos primero, con la empresa identificada en cada documento</p><div class="agenda">${agenda||'<p class="note">Sin vencimientos.</p>'}</div></div></div>`;
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
   v.querySelectorAll('#cF button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.calF);b.onclick=()=>{S.calF=b.dataset.v;saveView();renderVen()}});
