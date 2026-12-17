@@ -82,7 +82,7 @@ El **Saldo inicial** del flujo muestra el desglose por banco al corte. Consultá
 
 ### Vencimientos
 
-En **Flujo de fondos** y **Vencimientos**, Clientes y Proveedores se muestran por el importe principal informado por Finnegans cuando hay una sola empresa. Al seleccionar varias, las dos solapas muestran los movimientos de Clientes y Proveedores en moneda secundaria (USD). **s/d** indica que falta el importe para la moneda de la vista. Actualizá ambas fuentes para traer los campos de moneda de Finnegans.
+En **Flujo de fondos** y **Vencimientos**, Clientes y Proveedores se muestran por el importe principal cuando hay una sola empresa. Al seleccionar varias, se usa el importe en USD del reporte cuando está disponible. Si falta, Cashflow divide el importe principal por la cotización del día que informa Finnegans para el país de la empresa. **s/d** indica que el importe sigue sin poder calcularse. Si falla la consulta, podés reintentar desde la vista consolidada.
 
 Elegí un día para abrir su detalle o pulsá **Ver vencimientos del mes** para revisar el mes visible. **Ordenar por** permite elegir fecha, organización de A a Z o importe de menor a mayor. **Agrupar por** separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por **Todo**, **Cobros** o **Pagos**. La agenda muestra los próximos 14 días.
 

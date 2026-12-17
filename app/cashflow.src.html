@@ -340,7 +340,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.53">v1.0.53</span>
+    <span class="app-version" aria-label="Versión 1.0.54">v1.0.54</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -604,9 +604,10 @@ const projectionUnit=currency=>currency==='ARS'?amountUnitLabel():`${({K:'miles 
 const projectionMoney=(value,currency='ARS')=>!Number.isFinite(value)?'s/d':currency==='ARS'?$f2(value):`${currency||'Moneda principal'} ${tM(value)}`;
 function singleProjection(){
   const docs=[...S.data.CLI.rows,...S.data.PRV.rows];
-  const currencies=new Set(docs.map(row=>row.principalCurrency).filter(Boolean));
+  const currencies=new Set(docs.map(row=>reportingCurrency(row.principalCurrency)).filter(Boolean));
   const companyName=AUTH.company?.name?.trim().replace(/[^a-z0-9]/gi,'').toUpperCase();
-  const currency=currencies.size===1?[...currencies][0]:!currencies.size&&(!AUTH.company||companyName==='FISTERRASRL'||!docs.length)?'ARS':null;
+  const catalogCurrency=companyQuote(AUTH.company?.id)?.currency;
+  const currency=currencies.size===1?[...currencies][0]:!currencies.size?catalogCurrency||(!AUTH.company||companyName==='FISTERRASRL'||!docs.length?'ARS':null):null;
   const amount=row=>{
     if(!balanceDocument(row))return ars(row);
     if(currencies.size>1)return NaN;
@@ -615,8 +616,33 @@ function singleProjection(){
   };
   return {currency,amount,include:row=>currency==='ARS'||balanceDocument(row)};
 }
-function secondaryProjectionAmount(row){
-  return (!row.secondaryCurrency||row.secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount)?row.secondaryAmount:NaN;
+function reportingCurrency(value){
+  const code=String(value||'').trim().toUpperCase();
+  return ({PES:'ARS',DOL:'USD'})[code]||code;
+}
+function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=reportToday()){
+  for(const result of results){
+    const company=result.companies.find(entry=>entry.id===companyId);
+    if(!company)continue;
+    const currency=reportingCurrency(company.principalCurrency);
+    const rates=new Set((result.date===today?result.quotes||[]:[]).map(quote=>quote.rate??quote.sell).filter(rate=>Number.isFinite(rate)&&rate>0));
+    return {currency,rate:rates.size===1?[...rates][0]:null};
+  }
+  return null;
+}
+function secondaryProjectionAmount(row,quote){
+  const secondaryCurrency=reportingCurrency(row.secondaryCurrency);
+  if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return row.secondaryAmount;
+  const originalCurrency=reportingCurrency(row.c);
+  if(originalCurrency==='USD'){
+    if(Number.isFinite(row.transactionAmount))return row.transactionAmount;
+    if(Number.isFinite(row.m))return row.m;
+  }
+  const principalCurrency=reportingCurrency(row.principalCurrency);
+  if((principalCurrency||quote?.currency)==='USD'&&Number.isFinite(row.principalAmount))return row.principalAmount;
+  if(!quote?.currency||!(quote.rate>0)||principalCurrency&&principalCurrency!==quote.currency)return NaN;
+  const principal=Number.isFinite(row.principalAmount)?row.principalAmount:originalCurrency===quote.currency?row.m:NaN;
+  return Number.isFinite(principal)?principal/quote.rate:NaN;
 }
 const isIn=cat=>CATS_IN.includes(cat);
 function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
@@ -743,7 +769,8 @@ function bindConsolidatedPicker(){
 function consolidatedCompanyFlow(workspace,cols,{secondary=false}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
   const rate=c=>c==='ARS'?1:c==='USD'?Number(state.tc):Number(state.fx?.[c]);
-  const amount=secondary?secondaryProjectionAmount:r=>Number(r.m)*rate(r.c||'ARS');
+  const quote=secondary?companyQuote(company.id):null;
+  const amount=secondary?r=>secondaryProjectionAmount(r,quote):r=>Number(r.m)*rate(r.c||'ARS');
   const raw=[];
   for(const k of secondary?['CLI']:['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
   const providers=source.PRV?.rows||[],providerGroups=new Map();
@@ -757,7 +784,8 @@ function consolidatedCompanyFlow(workspace,cols,{secondary=false}={}){
   const needed=[...movements,...providers,...accounts].map(r=>r.c||'ARS');
   const missing=secondary?[]:[...new Set(needed.filter(c=>!(rate(c)>0)))];
   if(missing.length)warnings.push(`${company.name}: faltan cotizaciones de ${missing.join(', ')}.`);
-  if(secondary&&movements.some(r=>!Number.isFinite(amount(r))))warnings.push(`${company.name}: hay documentos sin importe secundario en USD. Actualizá Clientes y Proveedores.`);
+  const needsQuote=secondary&&movements.some(r=>!Number.isFinite(amount(r)));
+  if(needsQuote)warnings.push(`${company.name}: hay documentos sin importe en USD ni una conversión disponible. Revisá el importe principal y la cotización de su país.`);
   let opening=null,banks=[];
   if(!secondary&&accounts.length&&accounts.every(row=>rate(row.c||'ARS')>0)){
     banks=accounts.map(row=>openingBankEntry(row,amount(row)));
@@ -772,7 +800,7 @@ function consolidatedCompanyFlow(workspace,cols,{secondary=false}={}){
   if(!missing.length)for(const r of movements){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.f))continue;const c=bucket(r),v=amount(r),cell=cells[c];if(!secondary&&!Number.isFinite(v))continue;cell[isIn(r.cat)?'in':'out']+=v;cell.cats[r.cat]=(cell.cats[r.cat]??0)+v}
   let running=opening;
   for(const c of cols){cells[c].opening=running;running=running===null||missing.length?null:running+cells[c].in+cells[c].out;cells[c].closing=running}
-  return {company,opening,banks,cells,warnings,updatedAt:workspace.updatedAt,missingFx:missing.length>0,
+  return {company,opening,banks,cells,warnings,needsQuote,updatedAt:workspace.updatedAt,missingFx:missing.length>0,
     movements:missing.length?[]:movements.map(r=>({...r,originalSource:r.s,s:'CON',id:company.id+'|'+r.id,m:amount(r),c:secondary?'USD':'ARS',company:company.name}))};
 }
 async function loadConsolidated(ids,key){
@@ -795,13 +823,14 @@ function renderConsolidatedFlu(ids){
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los datos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
   const cols=['ATR',...periods(),'POST'],list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,cols,{secondary:true}));
+  const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
   const total=Object.fromEntries(cols.map(c=>[c,{in:list.reduce((sum,x)=>sum+x.cells[c].in,0),out:list.reduce((sum,x)=>sum+x.cells[c].out,0),cats:{}}]));
   for(const c of cols)for(const x of list)for(const [cat,value]of Object.entries(x.cells[c].cats))total[c].cats[cat]=(total[c].cats[cat]??0)+value;
   const head=c=>c==='ATR'?'Atrasado':c==='POST'?'Posterior':plabel(c);
   const line=(label,values,cls='')=>`<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${tM(values(c))}</td>`).join('')}<td>${tM(cols.reduce((sum,c)=>sum+values(c),0))}</td></tr>`;
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
-  v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · Clientes y Proveedores en moneda secundaria (USD)${units} · fecha de corte ${fd(S.ref)}</div></div></div>
+  v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · Clientes y Proveedores en USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line('Ingresos',c=>total[c].in,'sec')}
@@ -813,6 +842,7 @@ function renderConsolidatedFlu(ids){
   ${line('Flujo neto de Clientes y Proveedores',c=>total[c].in+total[c].out,'tot')}
   </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p></div>`;
   bindConsolidatedPicker();
+  bindConsolidatedQuotes(v);
 }
 
 /* ---------- drawer ---------- */
@@ -1193,6 +1223,7 @@ function renderConsolidatedVen(ids){
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los vencimientos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
   const list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,['ATR',...periods(),'POST'],{secondary:true}));
+  const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
   const all=list.flatMap(c=>c.movements).filter(r=>S.calF==='all'||(S.calF==='in'?isIn(r.cat):!isIn(r.cat)));
   const byDay={};for(const r of all)(byDay[r.f]||(byDay[r.f]=[])).push(r);
@@ -1205,8 +1236,9 @@ function renderConsolidatedVen(ids){
   let agenda='';for(let i=0;i<14;i++){const f=addD(today,i),rows=[...(byDay[f]||[])].sort((a,b)=>a.m-b.m);if(!rows.length)continue;const g=agg(f);
     agenda+=`<div><div class="dh"><span>${DOW[D(f).getUTCDay()]} ${fd(f)}${i===0?' · hoy':''}</span><span><span class="${g.income<0?'neg':'pos'}">${showAmount(g.income)?(g.income>0?'+':'')+tM(g.income):'–'}</span> · <span class="${g.expenses>0?'pos':'neg'}">${tM(g.expenses)}</span> ${projectionUnit('USD')}</span></div>${rows.slice(0,6).map(consolidatedItemHTML).join('')}${rows.length>6?`<button class="btn" data-f="${f}" style="margin-top:6px">Ver los ${rows.length}</button>`:''}</div>`}
   const month=MES[mm-1]+' '+yy;
-  v.innerHTML=picker+`<div class="toolbar"><div><div class="h2">Vencimientos consolidados</div><div class="note">${list.length} empresas · Clientes y Proveedores en ${projectionUnit('USD')} (importe secundario)</div></div></div>${warnings.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>Revisá las fuentes y fechas de las empresas seleccionadas.</span></div><details class="card"><summary>Ver ${warnings.length} observaciones</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}<div class="grid2"><div class="card"><div class="toolbar"><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="cPrev" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:90px;text-align:center;text-transform:capitalize">${month}</div><button class="btn" id="cNext" aria-label="Mes siguiente">›</button><button class="btn" id="cHoy">Hoy</button></div><div class="seg" id="cF"><button data-v="all">Todo</button><button data-v="in">Cobros</button><button data-v="out">Pagos</button></div></div><div class="cal">${['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div><p class="note" style="margin-top:8px">Los días anteriores a hoy (${fd(today)}) con fondo rojo tienen vencimientos pendientes.</p></div><div class="card"><h2>Agenda conjunta de los próximos 14 días</h2><p class="sub">Pagos primero, con la empresa identificada en cada documento</p><div class="agenda">${agenda||'<p class="note">Sin vencimientos.</p>'}</div></div></div>`;
+  v.innerHTML=picker+`<div class="toolbar"><div><div class="h2">Vencimientos consolidados</div><div class="note">${list.length} empresas · Clientes y Proveedores en ${projectionUnit('USD')}</div></div>${quoteControl}</div>${warnings.length?`<div class="banner" role="status"><span class="chip" style="color:var(--crit)">Revisar datos</span><span>Revisá las fuentes y fechas de las empresas seleccionadas.</span></div><details class="card"><summary>Ver ${warnings.length} observaciones</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}<div class="grid2"><div class="card"><div class="toolbar"><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="cPrev" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:90px;text-align:center;text-transform:capitalize">${month}</div><button class="btn" id="cNext" aria-label="Mes siguiente">›</button><button class="btn" id="cHoy">Hoy</button></div><div class="seg" id="cF"><button data-v="all">Todo</button><button data-v="in">Cobros</button><button data-v="out">Pagos</button></div></div><div class="cal">${['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div><p class="note" style="margin-top:8px">Los días anteriores a hoy (${fd(today)}) con fondo rojo tienen vencimientos pendientes.</p></div><div class="card"><h2>Agenda conjunta de los próximos 14 días</h2><p class="sub">Pagos primero, con la empresa identificada en cada documento</p><div class="agenda">${agenda||'<p class="note">Sin vencimientos.</p>'}</div></div></div>`;
   bindConsolidatedPicker();
+  bindConsolidatedQuotes(v);
   v.querySelectorAll('#cF button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.calF);b.onclick=()=>{S.calF=b.dataset.v;saveView();renderVen()}});
   const move=n=>{S.calM=iso(new Date(Date.UTC(yy,mm-1+n,1))).slice(0,7);renderVen()};
   $('#cPrev').onclick=()=>move(-1);$('#cNext').onclick=()=>move(1);$('#cHoy').onclick=()=>{S.calM=reportToday().slice(0,7);renderVen()};
@@ -1855,8 +1887,19 @@ async function freshFinnegansToken(){
   }catch(err){FAPI.error=true;FAPI.message=err.name==='TimeoutError'||err.name==='AbortError'?'La solicitud demoró demasiado. Intentá nuevamente.':err instanceof TypeError?'No se pudo conectar. Revisá tu conexión e intentá nuevamente.':err.message;throw new Error(FAPI.message)}
   finally{FAPI.authPending--;FAPI.busy=FAPI.authPending>0;if(S.tab==='dat')renderDat()}
 }
-const FINNEGANS_FX={busy:false,data:null,error:''};
+const FINNEGANS_FX={busy:false,data:null,error:'',attemptedOn:''};
 const quoteFormat=new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:8});
+function consolidatedQuoteControl(companies){
+  if(!companies.some(company=>company.needsQuote))return '';
+  const {busy,error}=FINNEGANS_FX;
+  return `<div><button type="button" class="btn" data-consolidated-quotes${busy?' disabled':''}>${busy?'Consultando cotizaciones…':'Obtener cotizaciones por API'}</button>${error?`<p class="msg err" role="status">${esc(error)}</p>`:''}</div>`;
+}
+function bindConsolidatedQuotes(view){
+  const button=view.querySelector('[data-consolidated-quotes]');
+  if(!button)return;
+  button.onclick=loadFinnegansFx;
+  if(!FINNEGANS_FX.busy&&FINNEGANS_FX.attemptedOn!==reportToday())queueMicrotask(loadFinnegansFx);
+}
 function finnegansFxSection(){
   if(AUTH.mode!=='users'||!AUTH.company)return '<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Disponible con inicio de sesión por usuario y una empresa seleccionada.</p></div>';
   const {busy,data,error}=FINNEGANS_FX;
@@ -1875,14 +1918,15 @@ function finnegansFxSection(){
 }
 async function loadFinnegansFx(){
   if(FINNEGANS_FX.busy)return;
-  FINNEGANS_FX.busy=true;FINNEGANS_FX.data=null;FINNEGANS_FX.error='';renderDat();
+  FINNEGANS_FX.busy=true;FINNEGANS_FX.attemptedOn=reportToday();FINNEGANS_FX.error='';
+  if(['dat','flu','ven'].includes(S.tab))renderTab();
   try{
     const response=await fetch('/api/finnegans-exchange-rates',{cache:'no-store',signal:AbortSignal.timeout(85000)});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'No se pudieron obtener las cotizaciones.');
     FINNEGANS_FX.data=data;
   }catch(error){FINNEGANS_FX.error=error.name==='TimeoutError'?'La consulta de cotizaciones demoró demasiado.':error.message}
-  finally{FINNEGANS_FX.busy=false;if(S.tab==='dat')renderDat()}
+  finally{FINNEGANS_FX.busy=false;if(['dat','flu','ven'].includes(S.tab))renderTab()}
 }
 function renderDat(){
   const v=$('#v-dat');
@@ -1905,7 +1949,7 @@ function renderDat(){
   <li><b>Préstamos, leasing y planes ARCA</b>: los que estén registrados en Finnegans vienen del DW; el resto sigue por plantilla Excel.</li>
   <li><b>Cobros y pagos ejecutados</b>: movimientos reales de tesorería por tipo.</li>
   <li><b>Saldo de bancos</b>: saldo de cada cuenta a la fecha de corte seleccionada.</li></ul>
-  <p>Las consultas de datos se ejecutan al seleccionar Obtener por API, Actualizar APIs u Obtener cotizaciones por API. La conexión al datawarehouse sigue pendiente.</p></div>
+  <p>Los reportes se actualizan a pedido. El consolidado consulta las cotizaciones de Finnegans si necesita convertir importes a USD.</p></div>
   <div style="margin-top:10px"><button class="btn" id="resetAll">Restablecer los datos originales</button> <span class="msg" id="msg-reset"></span></div></div>`;
   if($('#finnegansForm')){
   $('#finnegansForm').onsubmit=requestFinnegansToken;

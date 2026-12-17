@@ -23,7 +23,7 @@ module.exports=async function handler(req,res){
       const metadata=catalog.get(company.code);
       if(!metadata?.countryCode){companiesWithoutCountry.push(company.name);continue}
       if(!countries.has(metadata.countryCode))countries.set(metadata.countryCode,[]);
-      countries.get(metadata.countryCode).push({name:company.name,principalCurrency:metadata.principalCurrency||null});
+      countries.get(metadata.countryCode).push({id:company.id,name:company.name,principalCurrency:metadata.principalCurrency||null});
     }
     const now=new Date();
     const results=await Promise.all([...countries].map(async ([countryCode,companies])=>{

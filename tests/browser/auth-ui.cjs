@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const company={id:'a0000000-0000-4000-8000-000000000001',code:'EMPRE01',name:'FISTERRA SRL'};
   const second={id:'a0000000-0000-4000-8000-000000000002',code:'EMPRE02',name:'FISTERRA CHILE S.P.A.'};
   const user={id:'b0000000-0000-4000-8000-000000000001',name:'Administrador',email:'admin@example.com',role:'admin'};
-  let revision=0,payload=null;
+  let revision=0,payload=null,quoteRequests=0;
   const server=http.createServer(async(req,res)=>{
     const json=(status,body,cookie)=>{res.writeHead(status,{'content-type':'application/json',...(cookie?{'set-cookie':cookie}:{})});res.end(JSON.stringify(body))};
     const logged=req.headers.cookie?.includes('cashflow_session=test-session'),noCompany=req.headers.cookie?.includes('cashflow_no_company=1');
@@ -22,12 +22,17 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       let raw='';for await(const part of req)raw+=part;const next=JSON.parse(raw);payload=next.payload;revision++;return json(200,{revision,updatedAt:new Date().toISOString()});
     }
     if(req.url==='/api/finnegans-config')return json(200,{enabled:true,sources:{CLI:{filters:{cuenta:'DEUDORES'}},PRV:{filters:{}},CHP:{filters:{}},CHT:{filters:{}},EJC:{filters:{}},EJP:{filters:{}},BCO:{filters:{}}}});
+    if(req.url==='/api/finnegans-exchange-rates'){
+      quoteRequests++;
+      const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
+      return json(200,{results:[{countryCode:'CHL',date,companies:[{...second,principalCurrency:'CLP'}],quotes:[{rate:10}]}],companiesWithoutCountry:[]});
+    }
     if(req.url==='/api/consolidated'){
       let raw='';for await(const part of req)raw+=part;const ids=JSON.parse(raw).companyIds;
       if(ids.length!==2||ids[0]!==company.id||ids[1]!==second.id)return json(400,{error:'Selección inválida'});
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
       const state=(name,saldo,cobro,pago)=>({saldo,saldoFecha:today,saldoManualSet:true,tc:1000,fx:{CLP:2},data:{
-        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',secondaryAmount:cobro/10}],at:today},
+        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',principalAmount:cobro,secondaryAmount:name===second.name?null:cobro/10}],at:today},
         PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS',secondaryAmount:-pago/10}],at:today},
         CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},BCO:{rows:[]},
         EJC:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:cobro,p:'Cliente',doc:'COBRO',cat:'Cobranza clientes',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:cobro}],applications:[{mes:today.slice(0,7),f:today,imp:9,p:'Cliente',doc:'COBRO',appliedDoc:'FACTURA'}]},
@@ -93,9 +98,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
     await page.locator(`#v-flu [data-cons-company="${second.id}"]`).check();
     await page.getByText('Flujo de fondos consolidado').waitFor();
+    await page.waitForFunction(()=>FINNEGANS_FX.data?.results?.length===1);
     const flow=await page.locator('#v-flu').innerText();
     assert.match(flow,/FISTERRA SRL/);assert.match(flow,/FISTERRA CHILE S\.P\.A\./);
-    assert.match(flow,/moneda secundaria \(USD\)/);assert.match(flow,/10,00/);
+    assert.match(flow,/Clientes y Proveedores en USD/);assert.match(flow,/10,00/);
+    assert.equal(quoteRequests,1);
     if(process.env.CONSOLIDATED_SCREENSHOT)await page.screenshot({path:process.env.CONSOLIDATED_SCREENSHOT,fullPage:true});
     await page.locator('nav.tabs button[data-t="ven"]').click();
     await page.getByText('Vencimientos consolidados').waitFor();
@@ -108,7 +115,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.match(detail,/FISTERRA SRL/);assert.match(detail,/FISTERRA CHILE S\.P\.A\./);
     assert.match(detail,/USD 5,00/);
     await page.locator('#drawerHost [data-x].btn').click();
-    await page.evaluate(()=>{CONS.workspaces[1].state.data.CLI.rows[0].secondaryAmount=null;renderVen()});
+    await page.evaluate(()=>{CONS.workspaces[1].state.data.CLI.rows[0].principalAmount=null;renderVen()});
     assert.match(await page.locator(`#v-ven .day[data-f="${today}"]`).innerText(),/s\/d/);
     await page.evaluate(()=>{CONS.workspaces[1].state.data.CLI.rows[0].secondaryAmount=6;renderVen()});
     await page.evaluate(()=>{
