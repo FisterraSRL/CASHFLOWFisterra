@@ -340,7 +340,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.52">v1.0.52</span>
+    <span class="app-version" aria-label="Versión 1.0.53">v1.0.53</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -1855,16 +1855,11 @@ async function freshFinnegansToken(){
   }catch(err){FAPI.error=true;FAPI.message=err.name==='TimeoutError'||err.name==='AbortError'?'La solicitud demoró demasiado. Intentá nuevamente.':err instanceof TypeError?'No se pudo conectar. Revisá tu conexión e intentá nuevamente.':err.message;throw new Error(FAPI.message)}
   finally{FAPI.authPending--;FAPI.busy=FAPI.authPending>0;if(S.tab==='dat')renderDat()}
 }
-const FINNEGANS_FX={busy:false,data:null,error:'',selection:''};
+const FINNEGANS_FX={busy:false,data:null,error:''};
 const quoteFormat=new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:8});
-function fxCompanyIds(){
-  const ids=consolidatedIds();
-  return ids.length?ids:[AUTH.company.id];
-}
 function finnegansFxSection(){
   if(AUTH.mode!=='users'||!AUTH.company)return '<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Disponible con inicio de sesión por usuario y una empresa seleccionada.</p></div>';
-  const {busy}=FINNEGANS_FX;
-  const {data,error}=FINNEGANS_FX.selection===fxCompanyIds().join(',')?FINNEGANS_FX:{};
+  const {busy,data,error}=FINNEGANS_FX;
   const status=[error,...(data?.companiesWithoutCountry||[]).map(name=>name+': sin código de país en el catálogo activo de Finnegans.')].filter(Boolean);
   const rows=(data?.results||[]).flatMap(result=>{
     const country=esc(result.countryCode),companies=esc(result.companies.map(company=>[company.name,company.principalCurrency].filter(Boolean).join(' · ')).join(', '));
@@ -1873,20 +1868,16 @@ function finnegansFxSection(){
     const money=value=>value===null?'–':quoteFormat.format(value);
     return result.quotes.map(quote=>`<tr>${label}<td>${fd(result.date)}</td><td>${esc(quote.effectiveDate||'–')}</td><td>${money(quote.rate)}</td><td>${money(quote.buy)}</td><td>${money(quote.sell)}</td></tr>`);
   }).join('');
-  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Consulta de Finnegans para la empresa actual y las seleccionadas en el consolidado. Los valores se muestran como referencia.</p>
+  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Consulta de Finnegans para todas las empresas activas asignadas a tu usuario. Se muestra una cotización de referencia por país.</p>
     <button class="btn" type="button" id="finnegansFxFetch"${busy?' disabled':''}>${busy?'Consultando…':'Obtener cotizaciones por API'}</button>
     <div class="msg${status.length?' err':''}" role="status">${status.map(message=>`<div>${esc(message)}</div>`).join('')}</div>
     ${rows?`<div class="tblwrap"><table><thead><tr><th>País</th><th>Empresas</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización</th><th>Compra</th><th>Venta</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}</div>`;
 }
 async function loadFinnegansFx(){
   if(FINNEGANS_FX.busy)return;
-  const ids=fxCompanyIds();
-  FINNEGANS_FX.selection=ids.join(',');
   FINNEGANS_FX.busy=true;FINNEGANS_FX.data=null;FINNEGANS_FX.error='';renderDat();
-  const query=new URLSearchParams();
-  for(const id of ids)query.append('companyId',id);
   try{
-    const response=await fetch('/api/finnegans-exchange-rates?'+query,{cache:'no-store',signal:AbortSignal.timeout(85000)});
+    const response=await fetch('/api/finnegans-exchange-rates',{cache:'no-store',signal:AbortSignal.timeout(85000)});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||'No se pudieron obtener las cotizaciones.');
     FINNEGANS_FX.data=data;

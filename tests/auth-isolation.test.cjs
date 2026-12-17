@@ -23,16 +23,39 @@ shared.sharedConfig=()=>({enabled:true,sources:{CLI:{filters:{empresa:other.code
 shared.sharedToken=async()=> 'server.token';
 for(const path of ['../lib/auth-session.cjs','../lib/workspace-auth.cjs','../api/workspace.js','../api/users.js','../api/companies.js','../api/finnegans-report.js','../api/consolidated.js'])delete require.cache[require.resolve(path)];
 const workspaceHandler=require('../api/workspace.js'),usersHandler=require('../api/users.js'),companiesHandler=require('../api/companies.js'),reportHandler=require('../api/finnegans-report.js'),consolidatedHandler=require('../api/consolidated.js');
+const ratesHandler=require('../api/finnegans-exchange-rates.js');
 test.after(()=>{Object.assign(store,{readyStore:original.readyStore,sessionByToken:original.sessionByToken,userCompanies:original.userCompanies});
   Object.assign(workspace,{readCompanyWorkspace:original.readCompanyWorkspace,writeCompanyWorkspace:original.writeCompanyWorkspace});
   Object.assign(shared,{sharedConfig:original.sharedConfig,sharedToken:original.sharedToken});global.fetch=original.fetch;
   if(original.mode===undefined)delete process.env.CASHFLOW_AUTH_MODE;else process.env.CASHFLOW_AUTH_MODE=original.mode});
-async function call(handler,method,body,cookie='cashflow_session=valid-token-placeholder-aaaaaaaaaaaaaaaa'){
-  const req={method,headers:{host:'cashflow.example',origin:'https://cashflow.example','content-type':'application/json',cookie},body};
+async function call(handler,method,body,cookie='cashflow_session=valid-token-placeholder-aaaaaaaaaaaaaaaa',url='/'){
+  const req={method,url,headers:{host:'cashflow.example',origin:'https://cashflow.example','content-type':'application/json',cookie},body};
   const res={statusCode:200,headers:{},setHeader(k,v){this.headers[k]=v},status(code){this.statusCode=code;return this},json(value){this.body=value;return this}};
   await handler(req,res);return res;
 }
 const payload=company=>({version:1,state:{data:{CLI:{rows:[{id:'invoice-1',company}]}}},filters:{CLI:{empresa:own.code}}});
+test('dollar quotes cover assigned active companies and query each country once',async t=>{
+  const previous=accessible;
+  const third={id:'third',code:'EMPRE03',name:'OTRA EMPRESA DE ARGENTINA'};
+  accessible=[own,other,third];
+  t.after(()=>{accessible=previous});
+  const queried=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([
+      {Codigo:own.code,Empresa:own.name,CodigoPais:'ARG'},
+      {Codigo:other.code,Empresa:other.name,CodigoPais:'CHL'},
+      {Codigo:third.code,Empresa:third.name,CodigoPais:'ARG'},
+      {Codigo:'FOREIGN',Empresa:'NO ASIGNADA',CodigoPais:'USA'}
+    ]);
+    queried.push(url.searchParams.get('PARAMWEBREPORT_Pais'));
+    return Response.json([{COTIZACION:1600}]);
+  });
+  assert.equal((await call(ratesHandler,'GET',null,'')).statusCode,401);
+  const response=await call(ratesHandler,'GET',null,undefined,'/?companyId=FOREIGN');
+  assert.equal(response.statusCode,200);
+  assert.deepEqual(queried,['ARG','CHL']);
+  assert.deepEqual(response.body.results[0].companies.map(company=>company.name),[own.name,third.name]);
+});
 test('workspace requires a session and reads only the selected company row',async()=>{
   assert.equal((await call(workspaceHandler,'GET',null,'')).statusCode,401);
   const result=await call(workspaceHandler,'GET');assert.equal(result.statusCode,200);assert.equal(seenCompanyId,own.id);

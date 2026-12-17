@@ -117,7 +117,7 @@ Cada fuente tiene su propia tarjeta. Las principales son **Saldo de bancos**, **
 - **Obtener por API:** consulta una fuente. Sus filtros se guardan por empresa; el código de empresa lo incorpora la aplicación según la empresa seleccionada.
 - **Actualizar APIs:** consulta consecutivamente las fuentes API configuradas. Al terminar, revisá el resultado individual y **Estado de los datos**. Una fuente fallida conserva los datos anteriores; el conjunto puede mezclar fechas.
 - **Subir Excel:** carga la fuente desde un archivo compatible. **Quitar** elimina la carga de esa tarjeta; verificá la empresa actual antes de usarlo.
-- **Cotización del dólar por país:** pulsá **Obtener cotizaciones por API** para consultar Finnegans para la empresa actual y las seleccionadas en el consolidado. La consulta usa la fecha del día y agrupa las empresas que comparten país.
+- **Cotización del dólar por país:** pulsá **Obtener cotizaciones por API** para consultar Finnegans para todas las empresas activas asignadas a tu usuario. La consulta usa la fecha del día y agrupa las empresas que comparten país.
 - **Saldo de bancos:** muestra cuenta, banco, moneda y saldo. Consultalo de nuevo al cambiar la fecha de corte. La conciliación bancaria se verifica aparte.
 
 Los cambios de parámetros y datos se guardan automáticamente en la base de esta instalación. Recargar la página recupera el último estado guardado, pero **no ejecuta de nuevo las APIs**. **Actualizar vista** de varias empresas tampoco consulta Finnegans.

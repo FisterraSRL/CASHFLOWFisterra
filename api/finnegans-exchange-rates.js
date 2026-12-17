@@ -13,18 +13,14 @@ module.exports=async function handler(req,res){
   if(!usersEnabled())return res.status(404).json({error:'La consulta requiere acceso por usuario.'});
   if(req.headers['sec-fetch-site']==='cross-site')return res.status(403).json({error:'La consulta debe realizarse desde Cashflow.'});
   if(!await authorize(req,res))return;
-  const ids=new URL(req.url,'http://localhost').searchParams.getAll('companyId');
-  if(ids.length===0)ids.push(req.cashflowAuth.company.id);
-  if(ids.length>8||new Set(ids).size!==ids.length)return res.status(400).json({error:'Seleccioná hasta ocho empresas distintas.'});
-  const allowed=new Map(req.cashflowAuth.companies.map(company=>[company.id,company]));
-  if(ids.some(id=>!allowed.has(id)))return res.status(403).json({error:'No tenés acceso a una de las empresas seleccionadas.'});
+  const assignedCompanies=req.cashflowAuth.companies;
   try{
     const token=await sharedToken();
-    const codes=new Set(ids.map(id=>allowed.get(id).code));
+    const codes=new Set(assignedCompanies.map(company=>company.code));
     const catalog=companyCurrencyMetadata(await fetchCompanyCatalog(token),codes);
     const countries=new Map(),companiesWithoutCountry=[];
-    for(const id of ids){
-      const company=allowed.get(id),metadata=catalog.get(company.code);
+    for(const company of assignedCompanies){
+      const metadata=catalog.get(company.code);
       if(!metadata?.countryCode){companiesWithoutCountry.push(company.name);continue}
       if(!countries.has(metadata.countryCode))countries.set(metadata.countryCode,[]);
       countries.get(metadata.countryCode).push({name:company.name,principalCurrency:metadata.principalCurrency||null});
