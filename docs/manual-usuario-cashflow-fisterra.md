@@ -15,7 +15,7 @@ Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario 
 3. La empresa actual se muestra en el encabezado. Al cambiarla, se cargan sus datos, filtros y cotizaciones propios.
 4. Para terminar, pulsá **Salir**.
 
-El administrador abre la sección **Usuarios y empresas** al ingresar. Si aún no tiene empresas asignadas, puede administrar usuarios y empresas, pero debe asignarse una empresa antes de abrir el cashflow.
+Al abrir o recargar el cashflow de una empresa, se muestra **Resumen**. El administrador puede abrir **Usuarios** desde las solapas. Si aún no tiene empresas asignadas, puede administrar usuarios y empresas desde la pantalla de acceso y debe asignarse una empresa para abrir su cashflow.
 
 **Contraseña olvidada:** el enlace de recuperación por correo está preparado, pero el envío todavía no está configurado. Pedí a un administrador que establezca una contraseña nueva desde la ficha de usuario. El manual no contiene contraseñas.
 

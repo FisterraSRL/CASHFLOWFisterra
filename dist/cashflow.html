@@ -401,7 +401,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.55">v1.0.55</span>
+    <span class="app-version" aria-label="Versión 1.0.56">v1.0.56</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -473,7 +473,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.55</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.56</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -484,7 +484,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <li>La empresa actual se muestra en el encabezado. Al cambiarla, se cargan sus datos, filtros y cotizaciones propios.</li>
 <li>Para terminar, pulsá <strong>Salir</strong>.</li>
 </ol>
-<p>El administrador abre la sección <strong>Usuarios y empresas</strong> al ingresar. Si aún no tiene empresas asignadas, puede administrar usuarios y empresas, pero debe asignarse una empresa antes de abrir el cashflow.</p>
+<p>Al abrir o recargar el cashflow de una empresa, se muestra <strong>Resumen</strong>. El administrador puede abrir <strong>Usuarios</strong> desde las solapas. Si aún no tiene empresas asignadas, puede administrar usuarios y empresas desde la pantalla de acceso y debe asignarse una empresa para abrir su cashflow.</p>
 <p><strong>Contraseña olvidada:</strong> el enlace de recuperación por correo está preparado, pero el envío todavía no está configurado. Pedí a un administrador que establezca una contraseña nueva desde la ficha de usuario. El manual no contiene contraseñas.</p>
 <h2 id="manual-section-2">2. Qué puede hacer cada rol</h2>
 <ul>
@@ -714,11 +714,10 @@ function finishWorkspace(){
   document.body.className='workspace-ready';
   if(WORKSPACE.started){renderAll();return}
   WORKSPACE.started=true;
-  if(AUTH.mode==='users'&&AUTH.user?.role==='admin')S.tab='usr';
   if(WORKSPACE.mode==='ready')try{localStorage.removeItem(LS);localStorage.removeItem(REPORT_FILTER_KEY)}catch{}
   credentialsReady=AUTH.mode==='users'?Promise.resolve():restoreCredentials().then(syncWorkspaceCredentials).finally(()=>{if(S.tab==='dat')renderDat()});
   renderAuthUserbar();
-  WORKSPACE.hydrating=true;ensureDateChanges();setTab(S.tab);renderAll();WORKSPACE.hydrating=false;sharedReady=restoreSharedConnection();
+  WORKSPACE.hydrating=true;ensureDateChanges();setTab('res');renderAll();WORKSPACE.hydrating=false;sharedReady=restoreSharedConnection();
 }
 async function loadWorkspace(){
   if(location.protocol==='file:'){WORKSPACE.mode='local';finishWorkspace();return}
