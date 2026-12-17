@@ -2,7 +2,7 @@
 const {authorize}=require('../lib/workspace-auth.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
 const {sharedToken}=require('../lib/finnegans-shared.cjs');
-const {fetchActiveCompanies}=require('../lib/finnegans-companies.cjs');
+const {fetchCompanyCatalog,companyCurrencyMetadata}=require('../lib/finnegans-companies.cjs');
 const {fetchDollarRates}=require('../lib/finnegans-exchange-rates.cjs');
 
 module.exports=async function handler(req,res){
@@ -20,7 +20,8 @@ module.exports=async function handler(req,res){
   if(ids.some(id=>!allowed.has(id)))return res.status(403).json({error:'No tenés acceso a una de las empresas seleccionadas.'});
   try{
     const token=await sharedToken();
-    const catalog=new Map((await fetchActiveCompanies(token)).map(company=>[company.code,company]));
+    const codes=new Set(ids.map(id=>allowed.get(id).code));
+    const catalog=companyCurrencyMetadata(await fetchCompanyCatalog(token),codes);
     const countries=new Map(),companiesWithoutCountry=[];
     for(const id of ids){
       const company=allowed.get(id),metadata=catalog.get(company.code);

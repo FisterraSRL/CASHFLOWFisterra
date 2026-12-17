@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const shared=require('../lib/finnegans-shared.cjs'),originalToken=shared.sharedToken,originalFetch=global.fetch;
 shared.sharedToken=async()=> 'server.test.token';
 delete require.cache[require.resolve('../lib/finnegans-companies.cjs')];
-const {activeCompanies,fetchActiveCompanies}=require('../lib/finnegans-companies.cjs');
+const {activeCompanies,fetchActiveCompanies,companyCurrencyMetadata}=require('../lib/finnegans-companies.cjs');
 test.after(()=>{shared.sharedToken=originalToken;global.fetch=originalFetch});
 
 test('company catalog accepts only activo true and preserves code and name',()=>{
@@ -30,4 +30,15 @@ test('company catalog preserves Finnegans country and principal currency codes',
     {Codigo:'EMPRE01',Empresa:'Empresa Chile',Activo:true,Codigopais:' CHL ',Codigomonedaprincipal:'PESCL'},
     {Codigo:'EMPRE02',Empresa:'Empresa inactiva',Activo:false,Codigopais:'ARG'}
   ]),[{code:'EMPRE01',name:'Empresa Chile',countryCode:'CHL',principalCurrency:'PESCL'}]);
+});
+
+test('quote lookup reads metadata for assigned companies even if the ERP omits activo',()=>{
+  const rows=[
+    {Codigo:'EMPRE01',Empresa:'Fisterra',Codigopais:'ARG',Codigomonedaprincipal:'PES'},
+    {Codigo:'CHILE',Empresa:'Fisterra Chile',Codigopais:'CHL',Activo:false},
+    {Codigo:'OTHER',Empresa:'Other',Codigopais:'USA'}
+  ];
+  assert.deepEqual([...companyCurrencyMetadata(rows,new Set(['EMPRE01','CHILE']))],
+    [['EMPRE01',{countryCode:'ARG',principalCurrency:'PES'}]]);
+  assert.equal(companyCurrencyMetadata([...rows,rows[0]],new Set(['EMPRE01'])).size,0);
 });
