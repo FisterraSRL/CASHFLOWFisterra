@@ -16,7 +16,7 @@ const context=vm.createContext({reportToday:()=>today,
 });
 vm.runInContext(source.slice(source.indexOf('const balanceDocument='),source.indexOf('const showAmount='))
   +source.slice(source.indexOf('function singleProjection()'),source.indexOf('const isIn=cat=>')),context);
-const {singleProjection,companyQuote,secondaryProjectionAmount}=context;
+const {singleProjection,companyQuote,secondaryProjectionAmount,usdConversion}=context;
 
 test('consolidation uses reported USD before converting the principal balance',()=>{
   const quote=companyQuote('chile');
@@ -32,6 +32,14 @@ test('missing, stale or incompatible quotes never turn a balance into zero',()=>
   assert.ok(Number.isNaN(secondaryProjectionAmount({principalAmount:125000,principalCurrency:'ARS'},companyQuote('chile'))));
   assert.equal(companyQuote('chile',undefined,'2026-12-18').rate,null);
   assert.equal(secondaryProjectionAmount({principalAmount:50,principalCurrency:'USD'},null),50);
+});
+
+test('the audit uses the actual input and rate selected by the same conversion',()=>{
+  const quote=companyQuote('chile');
+  const converted=usdConversion({principalAmount:125000,c:'CLP',m:130000},quote);
+  assert.deepEqual({...converted},{usd:125,source:125000,currency:'CLP',rate:1000,method:'principal'});
+  const direct=usdConversion({principalAmount:125000,secondaryAmount:77},quote);
+  assert.deepEqual({...direct},{usd:77,source:125000,currency:'CLP',method:'direct'});
 });
 
 test('a single company still uses its unconverted principal amount',()=>{
@@ -65,6 +73,7 @@ test('consolidated flow converts all projected sources and adjusted opening bala
   assert.equal(flow.cells.D.in,4);
   assert.equal(flow.cells.D.out,-11);
   assert.equal(flow.cells.D.closing,16);
+  assert.equal(flow.banks[0].conversion.source,20000);
   assert.equal(flow.movements.length,5);
   assert.equal(flow.needsQuote,false);
   state.data.BCO.at='2026-12-16';

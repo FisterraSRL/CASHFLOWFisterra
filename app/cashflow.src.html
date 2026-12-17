@@ -340,7 +340,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.56">v1.0.56</span>
+    <span class="app-version" aria-label="Versión 1.0.57">v1.0.57</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -630,21 +630,26 @@ function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=rep
   }
   return null;
 }
-function secondaryProjectionAmount(row,quote){
+function usdConversion(row,quote){
   const secondaryCurrency=reportingCurrency(row.secondaryCurrency);
-  if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return row.secondaryAmount;
   const originalCurrency=row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c);
-  if(originalCurrency==='USD'){
-    if(Number.isFinite(row.transactionAmount))return row.transactionAmount;
-    if(Number.isFinite(row.m))return row.m;
-  }
   const principalCurrency=reportingCurrency(row.principalCurrency)||quote?.currency;
-  if(principalCurrency==='USD'&&Number.isFinite(row.principalAmount))return row.principalAmount;
-  if(row.principalAmount===0||!Number.isFinite(row.principalAmount)&&row.m===0)return 0;
-  if(!quote?.rateCurrency||!(quote.rate>0))return NaN;
-  if(principalCurrency===quote.rateCurrency&&Number.isFinite(row.principalAmount))return row.principalAmount/quote.rate;
-  return originalCurrency===quote.rateCurrency&&Number.isFinite(row.m)?row.m/quote.rate:NaN;
+  const principal=Number.isFinite(row.principalAmount)?row.principalAmount:null;
+  const direct=usd=>({usd,source:principal??usd,currency:principal===null?'USD':principalCurrency||'Moneda principal',method:'direct'});
+  if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return direct(row.secondaryAmount);
+  if(originalCurrency==='USD'){
+    if(Number.isFinite(row.transactionAmount))return direct(row.transactionAmount);
+    if(Number.isFinite(row.m))return direct(row.m);
+  }
+  if(principalCurrency==='USD'&&principal!==null)return direct(principal);
+  if(principal===0||principal===null&&row.m===0)return {usd:0,source:0,currency:principalCurrency||originalCurrency,method:'zero'};
+  if(quote?.rateCurrency&&quote.rate>0){
+    if(principalCurrency===quote.rateCurrency&&principal!==null)return {usd:principal/quote.rate,source:principal,currency:principalCurrency,rate:quote.rate,method:'principal'};
+    if(originalCurrency===quote.rateCurrency&&Number.isFinite(row.m))return {usd:row.m/quote.rate,source:row.m,currency:originalCurrency,rate:quote.rate,method:'original'};
+  }
+  return {usd:NaN,source:principal??row.m,currency:(principal===null?originalCurrency:principalCurrency)||'',method:'missing'};
 }
+function secondaryProjectionAmount(row,quote){return usdConversion(row,quote).usd}
 const isIn=cat=>CATS_IN.includes(cat);
 function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
 function bankAccounts(state,cutoff){
@@ -789,9 +794,13 @@ function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   if(includeOpening){
     const accounts=bankAccounts(state,S.ref);
     if(accounts.length){
-      banks=accounts.map(row=>openingBankEntry(row,amount({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel})));
+      banks=accounts.map(row=>{
+        const conversion=usdConversion({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel},quote);
+        return {...openingBankEntry(row,conversion.usd),account:row.account,adjusted:row.adjusted,conversion};
+      });
     }else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
-      banks=[{name:'Saldo manual en ARS',value:amount({m:state.saldo,c:'ARS'})}];
+      const conversion=usdConversion({m:state.saldo,c:'ARS'},quote);
+      banks=[{name:'Saldo manual en ARS',value:conversion.usd,conversion}];
     }
     if(banks.length){
       opening=banks.reduce((sum,row)=>sum+row.value,0);
@@ -801,11 +810,20 @@ function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   }
   for(const k of ['CLI','PRV','CHP','CHT']){const d=source[k];if(!d?.rows?.length&&d?.lastCheck?.status!=='empty')warnings.push(`${company.name}: ${SRC[k].n} sin datos.`);else if(d.at&&d.at!==reportToday())warnings.push(`${company.name}: ${SRC[k].n} al ${fd(d.at)}.`)}
   const cells=Object.fromEntries(cols.map(c=>[c,{in:0,out:0,cats:{}}]));
-  for(const r of movements){if(!/^\d{4}-\d{2}-\d{2}$/.test(r.f))continue;const c=bucket(r),v=amount(r),cell=cells[c];cell[isIn(r.cat)?'in':'out']+=v;cell.cats[r.cat]=(cell.cats[r.cat]??0)+v}
+  const projected=movements.map(row=>{
+    const conversion=usdConversion(row,quote);
+    const period=/^\d{4}-\d{2}-\d{2}$/.test(row.f)?bucket(row):null;
+    return {...row,originalSource:row.s,s:'CON',id:company.id+'|'+row.id,m:conversion.usd,c:'USD',company:company.name,period,conversion};
+  });
+  for(const row of projected){
+    if(!row.period)continue;
+    const cell=cells[row.period];
+    cell[isIn(row.cat)?'in':'out']+=row.m;
+    cell.cats[row.cat]=(cell.cats[row.cat]??0)+row.m;
+  }
   let running=opening;
   for(const c of cols){cells[c].opening=running;running+=cells[c].in+cells[c].out;cells[c].closing=running}
-  return {company,opening,banks,cells,warnings,needsQuote:missingMovement||missingOpeningConversion,
-    movements:movements.map(r=>({...r,originalSource:r.s,s:'CON',id:company.id+'|'+r.id,m:amount(r),c:'USD',company:company.name}))};
+  return {company,opening,banks,cells,warnings,needsQuote:missingMovement||missingOpeningConversion,movements:projected};
 }
 async function loadConsolidated(ids,key){
   CONS.busy=true;CONS.error='';
@@ -833,25 +851,71 @@ function renderConsolidatedFlu(ids){
   const total=Object.fromEntries(cols.map(c=>[c,{in:sum(c,'in'),out:sum(c,'out'),cats:{}}]));
   for(const c of cols)for(const x of list)for(const [cat,value]of Object.entries(x.cells[c].cats))total[c].cats[cat]=(total[c].cats[cat]??0)+value;
   const head=c=>c==='ATR'?'Atrasado':c==='POST'?'Posterior':plabel(c);
-  const line=(label,values,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0))=>`<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${tM(values(c))}</td>`).join('')}<td>${tM(totalValue)}</td></tr>`;
-  const bankEntries=list.flatMap(company=>company.banks.map(bank=>({...bank,name:company.company.name+' · '+bank.name})));
+  const bankEntries=list.flatMap(company=>company.banks.map(bank=>({...bank,company:company.company.name,cat:bank.name})));
+  const openingEntries=[...bankEntries,...list.filter(company=>!company.banks.length).map(({company})=>
+    ({company:company.name,cat:'Saldo bancario al corte',conversion:{usd:NaN,method:'noBalance'}}))];
+  const movements=list.flatMap(company=>company.movements).filter(row=>row.period);
+  const through=(column,includeColumn)=>[...openingEntries,...movements.filter(row=>cols.indexOf(row.period)<cols.indexOf(column)+Number(includeColumn))];
+  const detailRows=(column,filter)=>movements.filter(row=>(column===null||row.period===column)&&filter(row));
+  const drilldowns=[];
+  const auditValue=(value,title,items,force=false)=>{
+    if(!force&&!showAmount(value))return tM(value);
+    const index=drilldowns.push({value,title,items})-1;
+    return `<span style="white-space:nowrap">${tM(value)} <button type="button" class="lnk" data-usd-audit="${index}" title="Ver cálculo en USD" aria-label="Ver cálculo en USD · ${esc(title)}">ⓘ</button></span>`;
+  };
+  const line=(label,values,details,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0),totalDetails=()=>details(null),force=false)=>
+    `<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${auditValue(values(c),label+' · '+head(c),()=>details(c),force)}</td>`).join('')}<td>${auditValue(totalValue,label+' · Total',totalDetails,force)}</td></tr>`;
+  const bankRows=bankEntries.map(bank=>`<tr class="subrow" data-opening-bank><td>${esc([bank.company,bank.name,bank.account].filter(Boolean).join(' · '))}</td><td>${auditValue(bank.value,bank.company+' · '+(bank.account||bank.name),()=>[bank],true)}<div class="note">${esc(usdAuditQuote(bank.conversion))}</div></td><td colspan="${cols.length}"></td></tr>`).join('');
+  const first=cols[0],last=cols.at(-1);
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
   v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
-  ${line('Saldo inicial',c=>sum(c,'opening'),'tot',sum(cols[0],'opening'))}
-  ${bankOpeningRows(bankEntries,cols.length)}
-  ${line('Ingresos',c=>total[c].in,'sec')}
-  ${list.map(x=>line(x.company.name,c=>x.cells[c].in,'subrow')).join('')}
-  ${CATS_IN.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,'subrow')).join('')}
-  ${line('Egresos',c=>total[c].out,'sec')}
-  ${list.map(x=>line(x.company.name,c=>x.cells[c].out,'subrow')).join('')}
-  ${CATS_OUT.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,'subrow')).join('')}
-  ${line('Flujo neto',c=>total[c].in+total[c].out,'tot')}
-  ${line('Saldo final',c=>sum(c,'closing'),'tot',sum(cols.at(-1),'closing'))}
+  ${line('Saldo inicial',c=>sum(c,'opening'),c=>through(c,false),'tot',sum(first,'opening'),()=>openingEntries,true)}
+  ${bankRows}
+  ${line('Ingresos',c=>total[c].in,c=>detailRows(c,r=>isIn(r.cat)),'sec')}
+  ${list.map(x=>line(x.company.name,c=>x.cells[c].in,c=>detailRows(c,r=>r.company===x.company.name&&isIn(r.cat)),'subrow')).join('')}
+  ${CATS_IN.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('')}
+  ${line('Egresos',c=>total[c].out,c=>detailRows(c,r=>!isIn(r.cat)),'sec')}
+  ${list.map(x=>line(x.company.name,c=>x.cells[c].out,c=>detailRows(c,r=>r.company===x.company.name&&!isIn(r.cat)),'subrow')).join('')}
+  ${CATS_OUT.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('')}
+  ${line('Flujo neto',c=>total[c].in+total[c].out,c=>detailRows(c,()=>true),'tot')}
+  ${line('Saldo final',c=>sum(c,'closing'),c=>through(c,true),'tot',sum(last,'closing'),()=>through(last,true),true)}
   </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p></div>`;
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
+  v.querySelectorAll('[data-usd-audit]').forEach(button=>button.onclick=()=>openUsdAudit(drilldowns[Number(button.dataset.usdAudit)],button));
+}
+
+function usdAuditAmount(amount,currency){
+  return Number.isFinite(amount)?[currency,quoteFormat.format(amount)].filter(Boolean).join(' '):'s/d';
+}
+function usdAuditQuote(entry){
+  if(entry.method==='direct')return 'Ya informado en USD';
+  if(entry.method==='noBalance')return 'Falta el saldo al corte';
+  if(entry.method==='missing')return 'Sin conversión disponible';
+  if(entry.method==='zero')return 'Saldo cero';
+  return `${usdAuditAmount(entry.source,entry.currency)} ÷ ${quoteFormat.format(entry.rate)}`;
+}
+function openUsdAudit({title,value,items},trigger){
+  const groups=new Map();
+  for(const row of items()){
+    const {usd,source,currency,rate,method}=row.conversion;
+    const origin=[row.cat,row.account,row.adjusted?'ajuste manual':''].filter(Boolean).join(' · ');
+    const key=JSON.stringify([row.company,origin,currency,rate,method]);
+    if(!groups.has(key))groups.set(key,{company:row.company,origin,currency,rate,method,source:0,usd:0});
+    const group=groups.get(key);
+    group.source+=source??NaN;group.usd+=usd;
+  }
+  const rows=[...groups.values()].map(entry=>{
+    const rate=entry.rate?`${quoteFormat.format(entry.rate)} ${entry.currency}/USD`:usdAuditQuote(entry);
+    const origin=entry.method==='principal'?' · moneda principal':entry.method==='original'?' · moneda de origen':'';
+    return `<tr><td>${esc([entry.company,entry.origin].join(' · ')+origin)}</td><td>${esc(usdAuditAmount(entry.source,entry.currency))}</td><td>${esc(rate)}</td><td>${esc(usdAuditAmount(entry.usd,'USD'))}</td></tr>`;
+  }).join('');
+  const host=$('#drawerHost');
+  host.innerHTML=`<div class="scrim" data-x></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><div><div class="h2">${esc(title)}</div><div class="note">Total ${esc(usdAuditAmount(value,'USD'))}</div></div><button type="button" class="btn" data-x>Cerrar</button></header><div class="body"><div class="tblwrap"><table><thead><tr><th>Empresa y origen</th><th>Importe de origen</th><th>Cotización</th><th>Importe en USD</th></tr></thead><tbody>${rows}</tbody></table></div></div></aside>`;
+  host.querySelectorAll('[data-x]').forEach(button=>button.onclick=()=>{closeDrawer();trigger.focus()});
+  host.querySelector('.btn[data-x]').focus();
 }
 
 /* ---------- drawer ---------- */
