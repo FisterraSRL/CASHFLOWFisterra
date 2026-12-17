@@ -405,7 +405,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.60">v1.0.60</span>
+    <span class="app-version" aria-label="Versión 1.0.61">v1.0.61</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -477,7 +477,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.60</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.61</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -539,7 +539,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <h3>Saldos bancarios</h3>
 <p>El <strong>Saldo inicial</strong> del flujo muestra el desglose por banco al corte. Consultá <strong>Saldo de bancos</strong> en <strong>Datos y fuentes</strong> para cargar las cuentas de esa fecha. En <strong>Saldos bancarios</strong> podés comparar el saldo del ERP con el aplicado a la proyección. Para ajustar una cuenta, ingresá el importe en su moneda y pulsá <strong>Aplicar</strong>. El ajuste queda guardado para esa cuenta y fecha de corte en Cashflow. Pulsá <strong>Usar ERP</strong> para volver al saldo informado por Finnegans.</p>
 <h3>Vencimientos</h3>
-<p>En <strong>Flujo de fondos</strong> y <strong>Vencimientos</strong>, Clientes y Proveedores se muestran por el importe principal cuando hay una sola empresa. Al seleccionar varias, el flujo suma en USD clientes, proveedores, cheques, préstamos, leasing y planes ARCA. También muestra el saldo inicial por banco y empresa, con sus ajustes, y el saldo proyectado al cierre de cada período. Cashflow usa los importes informados en USD y convierte los importes en moneda local con la cotización vigente de Finnegans para el país de cada empresa. <strong>s/d</strong> indica un importe que no se puede calcular. Si falla la consulta, podés reintentar desde la vista consolidada.</p>
+<p>En <strong>Flujo de fondos</strong> y <strong>Vencimientos</strong>, Clientes y Proveedores se muestran por el importe principal cuando hay una sola empresa. Al seleccionar varias, el flujo suma en USD clientes, proveedores, cheques, préstamos, leasing y planes ARCA. También muestra el saldo inicial por banco y empresa, con sus ajustes, y el saldo proyectado al cierre de cada período. Cashflow divide el importe principal por la cotización vigente de Finnegans para el país de cada empresa. Si una fuente solo trae el importe de origen, se usa su moneda para determinar si corresponde convertirlo. Los saldos cuya moneda de origen es USD se suman directamente cuando no hay un importe principal en otra moneda. <strong>s/d</strong> indica un importe que no se puede calcular. Si falla la consulta, podés reintentar desde la vista consolidada.</p>
 <p>Elegí un día para abrir su detalle o pulsá <strong>Ver vencimientos del mes</strong> para revisar el mes visible. <strong>Ordenar por</strong> permite elegir fecha, organización de A a Z o importe de menor a mayor. <strong>Agrupar por</strong> separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por <strong>Todo</strong>, <strong>Cobros</strong> o <strong>Pagos</strong>. La agenda muestra los próximos 14 días.</p>
 <h3>Excluir y reincorporar documentos</h3>
 <ol>
@@ -829,25 +829,20 @@ function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=rep
   return null;
 }
 function usdConversion(row,quote){
-  const secondaryCurrency=reportingCurrency(row.secondaryCurrency);
-  const originalCurrency=row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c);
-  const principalCurrency=reportingCurrency(row.principalCurrency)||quote?.currency;
-  const principal=Number.isFinite(row.principalAmount)?row.principalAmount:null;
-  const direct=usd=>({usd,source:principal??usd,currency:principal===null?'USD':principalCurrency||'Moneda principal',method:'direct'});
-  if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return direct(row.secondaryAmount);
-  if(originalCurrency==='USD'){
-    if(Number.isFinite(row.transactionAmount))return direct(row.transactionAmount);
-    if(Number.isFinite(row.m))return direct(row.m);
-  }
-  if(principalCurrency==='USD'&&principal!==null)return direct(principal);
-  if(principal===0||principal===null&&row.m===0)return {usd:0,source:0,currency:principalCurrency||originalCurrency,method:'zero'};
-  if(quote?.rateCurrency&&quote.rate>0){
-    if(principalCurrency===quote.rateCurrency&&principal!==null)return {usd:principal/quote.rate,source:principal,currency:principalCurrency,rate:quote.rate,method:'principal'};
-    if(originalCurrency===quote.rateCurrency&&Number.isFinite(row.m))return {usd:row.m/quote.rate,source:row.m,currency:originalCurrency,rate:quote.rate,method:'original'};
-  }
-  return {usd:NaN,source:principal??row.m,currency:(principal===null?originalCurrency:principalCurrency)||'',method:'missing'};
+  // Revalue the outstanding principal at today's country rate. The ERP's secondary
+  // amount may reflect a different rate and must not enter the consolidated total.
+  const hasPrincipal=Number.isFinite(row.principalAmount);
+  const currency=(hasPrincipal
+    ?reportingCurrency(row.principalCurrency)||quote?.currency
+    :row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c))||'';
+  const source=hasPrincipal?row.principalAmount:row.m;
+  if(source===0)return {usd:0,source,currency,method:'zero'};
+  if(Number.isFinite(source)&&currency==='USD')return {usd:source,source,currency,method:'direct'};
+  if(Number.isFinite(source)&&currency&&quote?.rateCurrency===currency&&quote.rate>0)
+    return {usd:source/quote.rate,source,currency,rate:quote.rate,method:hasPrincipal?'principal':'original'};
+  return {usd:NaN,source,currency:currency||(hasPrincipal?'Moneda principal':''),method:'missing'};
 }
-function secondaryProjectionAmount(row,quote){return usdConversion(row,quote).usd}
+function consolidatedUsdAmount(row,quote){return usdConversion(row,quote).usd}
 const isIn=cat=>CATS_IN.includes(cat);
 function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
 function bankAccounts(state,cutoff){
@@ -973,7 +968,7 @@ function bindConsolidatedPicker(){
 function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
   const quote=companyQuote(company.id);
-  const amount=row=>secondaryProjectionAmount(row,quote);
+  const amount=row=>consolidatedUsdAmount(row,quote);
   const raw=[];
   for(const k of ['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
   const providers=source.PRV?.rows||[],providerGroups=new Map();
@@ -1100,15 +1095,11 @@ function usdAuditRate(value,currency){
 function usdAuditFormula(entry){
   const original=usdAuditAmount(entry.source,entry.currency),usd=usdAuditAmount(entry.usd,'USD');
   if(entry.rate){
-    const separator=AMOUNT_UNIT==='ARS'&&entry.rate===Number(entry.rate.toFixed(2))?'=':'≈';
+    const exact=AMOUNT_UNIT==='ARS'&&[entry.source,entry.rate,entry.usd].every(n=>n===Number(n.toFixed(2)));
+    const separator=exact?'=':'≈';
     return `${original} ÷ ${usdAuditRate(entry.rate,entry.currency)} ${separator} ${usd}`;
   }
-  if(entry.method==='direct'){
-    if(entry.currency==='USD')return `${usd} · importe informado en USD`;
-    const impliedRate=entry.source/entry.usd;
-    const rate=Number.isFinite(impliedRate)&&impliedRate>0?usdAuditRate(impliedRate,entry.currency):'s/d';
-    return `${original} · ${usd} informado · TC implícito del subtotal ${rate}`;
-  }
+  if(entry.method==='direct')return `${usd} · saldo de origen en USD`;
   if(entry.method==='noBalance')return 'Falta el saldo al corte';
   if(entry.method==='missing')return `${original} · Sin conversión disponible`;
   return usd;

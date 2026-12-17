@@ -344,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.60">v1.0.60</span>
+    <span class="app-version" aria-label="Versión 1.0.61">v1.0.61</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -635,25 +635,20 @@ function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=rep
   return null;
 }
 function usdConversion(row,quote){
-  const secondaryCurrency=reportingCurrency(row.secondaryCurrency);
-  const originalCurrency=row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c);
-  const principalCurrency=reportingCurrency(row.principalCurrency)||quote?.currency;
-  const principal=Number.isFinite(row.principalAmount)?row.principalAmount:null;
-  const direct=usd=>({usd,source:principal??usd,currency:principal===null?'USD':principalCurrency||'Moneda principal',method:'direct'});
-  if((!secondaryCurrency||secondaryCurrency==='USD')&&Number.isFinite(row.secondaryAmount))return direct(row.secondaryAmount);
-  if(originalCurrency==='USD'){
-    if(Number.isFinite(row.transactionAmount))return direct(row.transactionAmount);
-    if(Number.isFinite(row.m))return direct(row.m);
-  }
-  if(principalCurrency==='USD'&&principal!==null)return direct(principal);
-  if(principal===0||principal===null&&row.m===0)return {usd:0,source:0,currency:principalCurrency||originalCurrency,method:'zero'};
-  if(quote?.rateCurrency&&quote.rate>0){
-    if(principalCurrency===quote.rateCurrency&&principal!==null)return {usd:principal/quote.rate,source:principal,currency:principalCurrency,rate:quote.rate,method:'principal'};
-    if(originalCurrency===quote.rateCurrency&&Number.isFinite(row.m))return {usd:row.m/quote.rate,source:row.m,currency:originalCurrency,rate:quote.rate,method:'original'};
-  }
-  return {usd:NaN,source:principal??row.m,currency:(principal===null?originalCurrency:principalCurrency)||'',method:'missing'};
+  // Revalue the outstanding principal at today's country rate. The ERP's secondary
+  // amount may reflect a different rate and must not enter the consolidated total.
+  const hasPrincipal=Number.isFinite(row.principalAmount);
+  const currency=(hasPrincipal
+    ?reportingCurrency(row.principalCurrency)||quote?.currency
+    :row.localCurrencyLabel?quote?.rateCurrency:reportingCurrency(row.c))||'';
+  const source=hasPrincipal?row.principalAmount:row.m;
+  if(source===0)return {usd:0,source,currency,method:'zero'};
+  if(Number.isFinite(source)&&currency==='USD')return {usd:source,source,currency,method:'direct'};
+  if(Number.isFinite(source)&&currency&&quote?.rateCurrency===currency&&quote.rate>0)
+    return {usd:source/quote.rate,source,currency,rate:quote.rate,method:hasPrincipal?'principal':'original'};
+  return {usd:NaN,source,currency:currency||(hasPrincipal?'Moneda principal':''),method:'missing'};
 }
-function secondaryProjectionAmount(row,quote){return usdConversion(row,quote).usd}
+function consolidatedUsdAmount(row,quote){return usdConversion(row,quote).usd}
 const isIn=cat=>CATS_IN.includes(cat);
 function bankAccountKey(row){return JSON.stringify([row.company||'',String(row.accountId||row.account||''),row.c||'ARS'])}
 function bankAccounts(state,cutoff){
@@ -779,7 +774,7 @@ function bindConsolidatedPicker(){
 function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
   const quote=companyQuote(company.id);
-  const amount=row=>secondaryProjectionAmount(row,quote);
+  const amount=row=>consolidatedUsdAmount(row,quote);
   const raw=[];
   for(const k of ['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
   const providers=source.PRV?.rows||[],providerGroups=new Map();
@@ -906,15 +901,11 @@ function usdAuditRate(value,currency){
 function usdAuditFormula(entry){
   const original=usdAuditAmount(entry.source,entry.currency),usd=usdAuditAmount(entry.usd,'USD');
   if(entry.rate){
-    const separator=AMOUNT_UNIT==='ARS'&&entry.rate===Number(entry.rate.toFixed(2))?'=':'≈';
+    const exact=AMOUNT_UNIT==='ARS'&&[entry.source,entry.rate,entry.usd].every(n=>n===Number(n.toFixed(2)));
+    const separator=exact?'=':'≈';
     return `${original} ÷ ${usdAuditRate(entry.rate,entry.currency)} ${separator} ${usd}`;
   }
-  if(entry.method==='direct'){
-    if(entry.currency==='USD')return `${usd} · importe informado en USD`;
-    const impliedRate=entry.source/entry.usd;
-    const rate=Number.isFinite(impliedRate)&&impliedRate>0?usdAuditRate(impliedRate,entry.currency):'s/d';
-    return `${original} · ${usd} informado · TC implícito del subtotal ${rate}`;
-  }
+  if(entry.method==='direct')return `${usd} · saldo de origen en USD`;
   if(entry.method==='noBalance')return 'Falta el saldo al corte';
   if(entry.method==='missing')return `${original} · Sin conversión disponible`;
   return usd;

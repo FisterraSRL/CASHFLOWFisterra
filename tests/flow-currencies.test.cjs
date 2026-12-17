@@ -11,35 +11,37 @@ const context=vm.createContext({reportToday:()=>today,
   S:{data:{CLI:{rows:[{s:'CLI',principalAmount:123000,secondaryAmount:123}]},PRV:{rows:[]}}},
   FINNEGANS_FX:{data:{results:[
     {date:today,companies:[{id:'chile',principalCurrency:'CLP'}],quotes:[{rate:1000,buy:990}]},
-    {date:today,companies:[{id:'argentina',principalCurrency:'PES'}],quotes:[{sell:1600,buy:1590}]}
+    {date:today,companies:[{id:'argentina',principalCurrency:'PES'}],quotes:[{sell:1628,buy:1590}]}
   ]}}
 });
 vm.runInContext(source.slice(source.indexOf('const balanceDocument='),source.indexOf('const showAmount='))
   +source.slice(source.indexOf('function singleProjection()'),source.indexOf('const isIn=cat=>')),context);
-const {singleProjection,companyQuote,secondaryProjectionAmount,usdConversion}=context;
+const {singleProjection,companyQuote,consolidatedUsdAmount,usdConversion}=context;
 
-test('consolidation uses reported USD before converting the principal balance',()=>{
+test('consolidation revalues the principal at the country rate despite alternate USD amounts',()=>{
   const quote=companyQuote('chile');
-  assert.equal(secondaryProjectionAmount({principalAmount:125000,secondaryAmount:77},quote),77);
-  assert.equal(secondaryProjectionAmount({principalAmount:125000,secondaryAmount:0},quote),0);
-  assert.equal(secondaryProjectionAmount({principalAmount:125000,c:'USD',transactionAmount:120},quote),120);
-  assert.equal(secondaryProjectionAmount({principalAmount:-125000,secondaryAmount:null},quote),-125);
-  assert.equal(secondaryProjectionAmount({principalAmount:320000,secondaryAmount:100,secondaryCurrency:'EUR'},companyQuote('argentina')),200);
+  assert.equal(consolidatedUsdAmount({principalAmount:125000,secondaryAmount:77},quote),125);
+  assert.equal(consolidatedUsdAmount({principalAmount:125000,secondaryAmount:0},quote),125);
+  assert.equal(consolidatedUsdAmount({principalAmount:125000,c:'USD',m:120,transactionAmount:120},quote),125);
+  assert.equal(consolidatedUsdAmount({principalAmount:-125000,secondaryAmount:null},quote),-125);
+  assert.equal(consolidatedUsdAmount({principalAmount:1000,secondaryAmount:2},companyQuote('argentina')),1000/1628);
+  assert.equal(consolidatedUsdAmount({c:'USD',m:120},quote),120);
+  assert.ok(Number.isNaN(consolidatedUsdAmount({secondaryAmount:77},quote)));
 });
 
 test('missing, stale or incompatible quotes never turn a balance into zero',()=>{
-  assert.ok(Number.isNaN(secondaryProjectionAmount({principalAmount:125000},companyQuote('missing'))));
-  assert.ok(Number.isNaN(secondaryProjectionAmount({principalAmount:125000,principalCurrency:'ARS'},companyQuote('chile'))));
+  assert.ok(Number.isNaN(consolidatedUsdAmount({principalAmount:125000,secondaryAmount:77},companyQuote('missing'))));
+  assert.ok(Number.isNaN(consolidatedUsdAmount({principalAmount:125000,principalCurrency:'ARS',c:'USD',m:100},companyQuote('chile'))));
   assert.equal(companyQuote('chile',undefined,'2026-12-18').rate,null);
-  assert.equal(secondaryProjectionAmount({principalAmount:50,principalCurrency:'USD'},null),50);
+  assert.equal(consolidatedUsdAmount({principalAmount:50,principalCurrency:'USD'},null),50);
 });
 
 test('the audit uses the actual input and rate selected by the same conversion',()=>{
   const quote=companyQuote('chile');
   const converted=usdConversion({principalAmount:125000,c:'CLP',m:130000},quote);
   assert.deepEqual({...converted},{usd:125,source:125000,currency:'CLP',rate:1000,method:'principal'});
-  const direct=usdConversion({principalAmount:125000,secondaryAmount:77},quote);
-  assert.deepEqual({...direct},{usd:77,source:125000,currency:'CLP',method:'direct'});
+  const direct=usdConversion({c:'USD',m:77},quote);
+  assert.deepEqual({...direct},{usd:77,source:77,currency:'USD',method:'direct'});
 });
 
 test('a single company still uses its unconverted principal amount',()=>{

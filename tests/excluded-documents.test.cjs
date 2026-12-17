@@ -19,7 +19,7 @@ function loadApp(state){
     reportToday:()=>date,fd:d=>d,missingFx:()=>[],ensureDateChanges(){},renderAll(){},renderDat(){},save(){},workspaceHeaders:()=>({}),
     SRC:{CLI:{n:'Clientes'},PRV:{n:'Proveedores'},CHP:{n:'Cheques propios'},CHT:{n:'Cheques de terceros'}},AbortSignal,
     bucket:()=> 'ATR',isIn:()=>true,
-    companyQuote:()=>({currency:'ARS',rateCurrency:'ARS',rate:1}),secondaryProjectionAmount:row=>row.m,usdConversion:row=>({usd:row.m}),
+    companyQuote:()=>({currency:'ARS',rateCurrency:'ARS',rate:1}),consolidatedUsdAmount:row=>row.m,usdConversion:row=>({usd:row.m}),
     fetch:async()=>({ok:true,json:async()=>result})
   });
   vm.runInContext([
