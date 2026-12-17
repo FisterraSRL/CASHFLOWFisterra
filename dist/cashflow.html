@@ -405,7 +405,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.61">v1.0.61</span>
+    <span class="app-version" aria-label="Versión 1.0.62">v1.0.62</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -477,7 +477,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.61</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.62</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -539,7 +539,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <h3>Saldos bancarios</h3>
 <p>El <strong>Saldo inicial</strong> del flujo muestra el desglose por banco al corte. Consultá <strong>Saldo de bancos</strong> en <strong>Datos y fuentes</strong> para cargar las cuentas de esa fecha. En <strong>Saldos bancarios</strong> podés comparar el saldo del ERP con el aplicado a la proyección. Para ajustar una cuenta, ingresá el importe en su moneda y pulsá <strong>Aplicar</strong>. El ajuste queda guardado para esa cuenta y fecha de corte en Cashflow. Pulsá <strong>Usar ERP</strong> para volver al saldo informado por Finnegans.</p>
 <h3>Vencimientos</h3>
-<p>En <strong>Flujo de fondos</strong> y <strong>Vencimientos</strong>, Clientes y Proveedores se muestran por el importe principal cuando hay una sola empresa. Al seleccionar varias, el flujo suma en USD clientes, proveedores, cheques, préstamos, leasing y planes ARCA. También muestra el saldo inicial por banco y empresa, con sus ajustes, y el saldo proyectado al cierre de cada período. Cashflow divide el importe principal por la cotización vigente de Finnegans para el país de cada empresa. Si una fuente solo trae el importe de origen, se usa su moneda para determinar si corresponde convertirlo. Los saldos cuya moneda de origen es USD se suman directamente cuando no hay un importe principal en otra moneda. <strong>s/d</strong> indica un importe que no se puede calcular. Si falla la consulta, podés reintentar desde la vista consolidada.</p>
+<p>En <strong>Flujo de fondos</strong> y <strong>Vencimientos</strong>, Clientes y Proveedores se muestran por el importe principal cuando hay una sola empresa. Al seleccionar varias, el flujo suma en USD clientes, proveedores, cheques, préstamos, leasing y planes ARCA. También muestra el saldo inicial por banco y empresa, con sus ajustes, y el saldo proyectado al cierre de cada período. Si falta un saldo bancario para la fecha de corte, el flujo lo consulta en Finnegans para calcular el cierre. Los saldos consultados desde el consolidado se usan en la vista y los datos guardados se modifican desde <strong>Datos y fuentes</strong>. Cashflow divide los importes en moneda principal o de origen por la cotización vigente de Finnegans para el país de cada empresa. Los importes de origen en USD se suman directamente cuando no hay un importe principal en otra moneda. <strong>s/d</strong> indica un importe que no se puede calcular. Si falla la consulta, podés reintentar desde la vista consolidada.</p>
 <p>Elegí un día para abrir su detalle o pulsá <strong>Ver vencimientos del mes</strong> para revisar el mes visible. <strong>Ordenar por</strong> permite elegir fecha, organización de A a Z o importe de menor a mayor. <strong>Agrupar por</strong> separa los documentos por fecha o por organización y muestra la cantidad y el total neto de cada grupo. El calendario permite filtrar por <strong>Todo</strong>, <strong>Cobros</strong> o <strong>Pagos</strong>. La agenda muestra los próximos 14 días.</p>
 <h3>Excluir y reincorporar documentos</h3>
 <ol>
@@ -939,7 +939,7 @@ function buildFlow(movements=flowMovs(),amount=ars,initial=openingBalance()){
   return{P,cols,M,rows,sal}}
 
 /* ---------- consolidado de empresas autorizadas, solo lectura ---------- */
-const CONS={ids:new Set(),selectionFor:null,key:'',busy:false,workspaces:null,error:''};
+const CONS={ids:new Set(),selectionFor:null,key:'',busy:false,workspaces:null,error:'',bankLookups:new Map()};
 function consolidatedIds(){
   if(AUTH.mode!=='users'||AUTH.companies.length<2||!AUTH.company)return [];
   if(CONS.selectionFor!==AUTH.company.id){
@@ -963,8 +963,9 @@ function bindConsolidatedPicker(){
     try{sessionStorage.setItem('cf-consolidated-'+AUTH.company.id,JSON.stringify([...CONS.ids]))}catch{}
     CONS.key='';CONS.workspaces=null;CONS.error='';renderConsolidatedTab();
   });
-  if($('#consRefresh'))$('#consRefresh').onclick=()=>{CONS.key='';CONS.workspaces=null;CONS.error='';renderConsolidatedTab()};
+  if($('#consRefresh'))$('#consRefresh').onclick=()=>{CONS.key='';CONS.workspaces=null;CONS.error='';CONS.bankLookups.clear();renderConsolidatedTab()};
 }
+function hasManualOpening(state,cutoff){return state?.saldoFecha===cutoff&&!!(state.saldoManualSet||state.saldo)}
 function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
   const quote=companyQuote(company.id);
@@ -991,7 +992,7 @@ function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
         const conversion=usdConversion({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel},quote);
         return {...openingBankEntry(row,conversion.usd),account:row.account,adjusted:row.adjusted,conversion};
       });
-    }else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
+    }else if(hasManualOpening(state,S.ref)){
       const conversion=usdConversion({m:state.saldo,c:'ARS'},quote);
       banks=[{name:'Saldo manual en ARS',value:conversion.usd,conversion}];
     }
@@ -1032,12 +1033,42 @@ async function loadConsolidated(ids,key){
   }catch(error){if(CONS.key===key)CONS.error=error.message||'No se pudo cargar el consolidado.'}
   finally{if(CONS.key===key){CONS.busy=false;if(['flu','ven','eje','exc'].includes(S.tab))renderConsolidatedTab()}}
 }
+async function loadConsolidatedBanks(company,cutoff){
+  const key=JSON.stringify([company.id,cutoff]);
+  if(CONS.bankLookups.has(key))return;
+  const result={busy:true};
+  CONS.bankLookups.set(key,result);
+  try{
+    const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},
+      body:JSON.stringify({source:'BCO',companyId:company.id,fecha:cutoff}),cache:'no-store',signal:AbortSignal.timeout(50000)});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'No se pudo consultar el saldo bancario.');
+    if(data.source!=='BCO'||data.date!==cutoff||!Array.isArray(data.rows))throw new Error('La respuesta del saldo bancario no coincide con la fecha de corte.');
+    if(!data.rows.length)throw new Error('Finnegans no devolvió saldos para esta fecha.');
+    result.source={at:cutoff,rows:data.rows};
+  }catch(error){result.error=error.name==='TimeoutError'?'La consulta del saldo bancario demoró demasiado.':error.message}
+  finally{
+    result.busy=false;
+    if(CONS.bankLookups.get(key)===result&&S.ref===cutoff&&S.tab==='flu')renderTab();
+  }
+}
 function renderConsolidatedFlu(ids){
   const v=$('#v-flu'),key=ids.join('|');
   if(CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los datos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
-  const cols=['ATR',...periods(),'POST'],list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,cols));
+  const cutoff=S.ref,missingBanks=[];
+  const workspaces=CONS.workspaces.map(workspace=>{
+    const {company,state}=workspace;
+    if(bankAccounts(state||{},cutoff).length||hasManualOpening(state,cutoff))return workspace;
+    const lookupKey=JSON.stringify([company.id,cutoff]),cached=CONS.bankLookups.get(lookupKey);
+    if(cached?.source)return {...workspace,state:{...state,data:{...state?.data,BCO:cached.source}}};
+    missingBanks.push({company,lookupKey,cached});
+    return workspace;
+  });
+  const pendingBanks=missingBanks.some(({cached})=>!cached||cached.busy);
+  const bankStatus=missingBanks.length?`<div class="banner" role="status"><span>${pendingBanks?'Consultando saldos bancarios al '+fd(cutoff)+' para '+esc(missingBanks.map(({company})=>company.name).join(', '))+'.':'Saldo final pendiente al '+fd(cutoff)+'. '+missingBanks.map(({company,cached})=>esc(company.name+': '+cached.error)).join(' ')}</span>${pendingBanks?'':'<button type="button" class="btn" id="retryConsolidatedBanks">Reintentar saldos</button>'}</div>`:'';
+  const cols=['ATR',...periods(),'POST'],list=workspaces.map(w=>consolidatedCompanyFlow(w,cols));
   const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
   const sum=(column,field)=>list.reduce((total,company)=>total+company.cells[column][field],0);
@@ -1062,6 +1093,7 @@ function renderConsolidatedFlu(ids){
   const first=cols[0],last=cols.at(-1);
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
   v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
+  ${bankStatus}
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line('Saldo inicial',c=>sum(c,'opening'),c=>through(c,false),'tot',sum(first,'opening'),()=>openingEntries,true)}
@@ -1078,6 +1110,12 @@ function renderConsolidatedFlu(ids){
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
   bindUsdAuditTooltip(v,drilldowns);
+  const retry=v.querySelector('#retryConsolidatedBanks');
+  if(retry)retry.onclick=()=>{
+    for(const {lookupKey} of missingBanks)CONS.bankLookups.delete(lookupKey);
+    renderConsolidatedFlu(ids);
+  };
+  for(const {company,cached} of missingBanks)if(!cached)loadConsolidatedBanks(company,cutoff);
 }
 
 function usdAuditAmount(amount,currency){

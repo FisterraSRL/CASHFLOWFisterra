@@ -5,7 +5,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const company={id:'a0000000-0000-4000-8000-000000000001',code:'EMPRE01',name:'FISTERRA SRL'};
   const second={id:'a0000000-0000-4000-8000-000000000002',code:'EMPRE02',name:'FISTERRA CHILE S.P.A.'};
   const user={id:'b0000000-0000-4000-8000-000000000001',name:'Administrador',email:'admin@example.com',role:'admin'};
-  let revision=0,payload=null,quoteRequests=0;
+  let revision=0,payload=null,quoteRequests=0,bankRequests=0;
   const server=http.createServer(async(req,res)=>{
     const json=(status,body,cookie)=>{res.writeHead(status,{'content-type':'application/json',...(cookie?{'set-cookie':cookie}:{})});res.end(JSON.stringify(body))};
     const logged=req.headers.cookie?.includes('cashflow_session=test-session'),noCompany=req.headers.cookie?.includes('cashflow_no_company=1');
@@ -22,6 +22,15 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       let raw='';for await(const part of req)raw+=part;const next=JSON.parse(raw);payload=next.payload;revision++;return json(200,{revision,updatedAt:new Date().toISOString()});
     }
     if(req.url==='/api/finnegans-config')return json(200,{enabled:true,sources:{CLI:{filters:{cuenta:'DEUDORES'}},PRV:{filters:{}},CHP:{filters:{}},CHT:{filters:{}},EJC:{filters:{}},EJP:{filters:{}},BCO:{filters:{}}}});
+    if(req.url==='/api/finnegans-report'){
+      let raw='';for await(const part of req)raw+=part;
+      const query=JSON.parse(raw);
+      assert.equal(query.source,'BCO');
+      assert.equal(query.companyId,second.id);
+      assert.equal(query.fecha,new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date()));
+      bankRequests++;
+      return json(200,{source:'BCO',date:query.fecha,rows:[{account:'Cuenta CLP',bank:'Banco Chile',c:'CLP',m:2000}]});
+    }
     if(req.url==='/api/finnegans-exchange-rates'){
       quoteRequests++;
       const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
@@ -34,11 +43,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       let raw='';for await(const part of req)raw+=part;const ids=JSON.parse(raw).companyIds;
       if(ids.length!==2||ids[0]!==company.id||ids[1]!==second.id)return json(400,{error:'Selección inválida'});
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
-      const state=(name,saldo,cobro,pago)=>({saldo,saldoFecha:today,saldoManualSet:true,tc:1000,fx:{CLP:2},data:{
+      const state=(name,saldo,cobro,pago)=>({tc:1000,fx:{CLP:2},data:{
         CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',principalAmount:name===second.name?cobro:cobro*2,principalCurrency:name===second.name?'CLP':'ARS',secondaryAmount:900}],at:today},
         PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS',principalAmount:name===second.name?-pago:-pago*2,secondaryAmount:-900}],at:today},
         CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},
-        BCO:{at:today,rows:[{account:'CC USD',bank:'Banco de prueba',c:'USD',m:saldo}]},
+        BCO:name===company.name?{at:today,rows:[{account:'CC USD',bank:'Banco de prueba',c:'USD',m:saldo}]}:{rows:[]},
         EJC:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:cobro,p:'Cliente',doc:'COBRO',cat:'Cobranza clientes',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:cobro}],applications:[{mes:today.slice(0,7),f:today,imp:9,p:'Cliente',doc:'COBRO',appliedDoc:'FACTURA'}]},
         EJP:{orig:'Finnegans · API',at:today,period:{from:today.slice(0,7)+'-01',to:today},rows:[{mes:today.slice(0,7),f:today,imp:pago,p:'Proveedor',doc:'PAGO',cat:'Proveedores',account:'Banco',originalCurrency:name.includes('CHILE')?'CLP':'ARS',originalAmount:pago}]}}});
       return json(200,{workspaces:[{company,updatedAt:null,state:state(company.name,100,40,20)},{company:second,updatedAt:null,state:state(second.name,200,60,30)}]});
@@ -106,6 +115,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.locator(`#v-flu [data-cons-company="${second.id}"]`).check();
     await page.getByText('Flujo de fondos consolidado').waitFor();
     await page.waitForFunction(()=>FINNEGANS_FX.data?.results?.length===2);
+    await page.getByText('FISTERRA CHILE S.P.A. · Banco Chile · Cuenta CLP',{exact:true}).waitFor();
+    assert.equal(bankRequests,1);
     const flow=await page.locator('#v-flu').innerText();
     assert.match(flow,/FISTERRA SRL/);assert.match(flow,/FISTERRA CHILE S\.P\.A\./);
     assert.match(flow,/empresas · USD/);assert.match(flow,/10,00/);
@@ -121,6 +132,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.match(await audit.innerText(),/CLP 60,00 ÷ 10,00 CLP\/USD = USD 6,00/);
     assert.match(await audit.innerText(),/ARS 80,00 ÷ 20,00 ARS\/USD = USD 4,00/);
     assert.match(await audit.innerText(),/saldo de origen en USD/);
+    assert.match(await audit.innerText(),/CLP 2\.000,00 ÷ 10,00 CLP\/USD = USD 200,00/);
     assert.match(await audit.innerText(),/USD 305,00/);
     await auditIcon.press('Escape');
     await audit.waitFor({state:'hidden'});

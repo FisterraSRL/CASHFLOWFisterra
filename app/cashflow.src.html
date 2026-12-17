@@ -344,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.61">v1.0.61</span>
+    <span class="app-version" aria-label="Versión 1.0.62">v1.0.62</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -745,7 +745,7 @@ function buildFlow(movements=flowMovs(),amount=ars,initial=openingBalance()){
   return{P,cols,M,rows,sal}}
 
 /* ---------- consolidado de empresas autorizadas, solo lectura ---------- */
-const CONS={ids:new Set(),selectionFor:null,key:'',busy:false,workspaces:null,error:''};
+const CONS={ids:new Set(),selectionFor:null,key:'',busy:false,workspaces:null,error:'',bankLookups:new Map()};
 function consolidatedIds(){
   if(AUTH.mode!=='users'||AUTH.companies.length<2||!AUTH.company)return [];
   if(CONS.selectionFor!==AUTH.company.id){
@@ -769,8 +769,9 @@ function bindConsolidatedPicker(){
     try{sessionStorage.setItem('cf-consolidated-'+AUTH.company.id,JSON.stringify([...CONS.ids]))}catch{}
     CONS.key='';CONS.workspaces=null;CONS.error='';renderConsolidatedTab();
   });
-  if($('#consRefresh'))$('#consRefresh').onclick=()=>{CONS.key='';CONS.workspaces=null;CONS.error='';renderConsolidatedTab()};
+  if($('#consRefresh'))$('#consRefresh').onclick=()=>{CONS.key='';CONS.workspaces=null;CONS.error='';CONS.bankLookups.clear();renderConsolidatedTab()};
 }
+function hasManualOpening(state,cutoff){return state?.saldoFecha===cutoff&&!!(state.saldoManualSet||state.saldo)}
 function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
   const quote=companyQuote(company.id);
@@ -797,7 +798,7 @@ function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
         const conversion=usdConversion({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel},quote);
         return {...openingBankEntry(row,conversion.usd),account:row.account,adjusted:row.adjusted,conversion};
       });
-    }else if(state.saldoFecha===S.ref&&(state.saldoManualSet||state.saldo)){
+    }else if(hasManualOpening(state,S.ref)){
       const conversion=usdConversion({m:state.saldo,c:'ARS'},quote);
       banks=[{name:'Saldo manual en ARS',value:conversion.usd,conversion}];
     }
@@ -838,12 +839,42 @@ async function loadConsolidated(ids,key){
   }catch(error){if(CONS.key===key)CONS.error=error.message||'No se pudo cargar el consolidado.'}
   finally{if(CONS.key===key){CONS.busy=false;if(['flu','ven','eje','exc'].includes(S.tab))renderConsolidatedTab()}}
 }
+async function loadConsolidatedBanks(company,cutoff){
+  const key=JSON.stringify([company.id,cutoff]);
+  if(CONS.bankLookups.has(key))return;
+  const result={busy:true};
+  CONS.bankLookups.set(key,result);
+  try{
+    const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},
+      body:JSON.stringify({source:'BCO',companyId:company.id,fecha:cutoff}),cache:'no-store',signal:AbortSignal.timeout(50000)});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'No se pudo consultar el saldo bancario.');
+    if(data.source!=='BCO'||data.date!==cutoff||!Array.isArray(data.rows))throw new Error('La respuesta del saldo bancario no coincide con la fecha de corte.');
+    if(!data.rows.length)throw new Error('Finnegans no devolvió saldos para esta fecha.');
+    result.source={at:cutoff,rows:data.rows};
+  }catch(error){result.error=error.name==='TimeoutError'?'La consulta del saldo bancario demoró demasiado.':error.message}
+  finally{
+    result.busy=false;
+    if(CONS.bankLookups.get(key)===result&&S.ref===cutoff&&S.tab==='flu')renderTab();
+  }
+}
 function renderConsolidatedFlu(ids){
   const v=$('#v-flu'),key=ids.join('|');
   if(CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los datos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
-  const cols=['ATR',...periods(),'POST'],list=CONS.workspaces.map(w=>consolidatedCompanyFlow(w,cols));
+  const cutoff=S.ref,missingBanks=[];
+  const workspaces=CONS.workspaces.map(workspace=>{
+    const {company,state}=workspace;
+    if(bankAccounts(state||{},cutoff).length||hasManualOpening(state,cutoff))return workspace;
+    const lookupKey=JSON.stringify([company.id,cutoff]),cached=CONS.bankLookups.get(lookupKey);
+    if(cached?.source)return {...workspace,state:{...state,data:{...state?.data,BCO:cached.source}}};
+    missingBanks.push({company,lookupKey,cached});
+    return workspace;
+  });
+  const pendingBanks=missingBanks.some(({cached})=>!cached||cached.busy);
+  const bankStatus=missingBanks.length?`<div class="banner" role="status"><span>${pendingBanks?'Consultando saldos bancarios al '+fd(cutoff)+' para '+esc(missingBanks.map(({company})=>company.name).join(', '))+'.':'Saldo final pendiente al '+fd(cutoff)+'. '+missingBanks.map(({company,cached})=>esc(company.name+': '+cached.error)).join(' ')}</span>${pendingBanks?'':'<button type="button" class="btn" id="retryConsolidatedBanks">Reintentar saldos</button>'}</div>`:'';
+  const cols=['ATR',...periods(),'POST'],list=workspaces.map(w=>consolidatedCompanyFlow(w,cols));
   const quoteControl=consolidatedQuoteControl(list);
   const warnings=list.flatMap(c=>c.warnings);
   const sum=(column,field)=>list.reduce((total,company)=>total+company.cells[column][field],0);
@@ -868,6 +899,7 @@ function renderConsolidatedFlu(ids){
   const first=cols[0],last=cols.at(-1);
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
   v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
+  ${bankStatus}
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line('Saldo inicial',c=>sum(c,'opening'),c=>through(c,false),'tot',sum(first,'opening'),()=>openingEntries,true)}
@@ -884,6 +916,12 @@ function renderConsolidatedFlu(ids){
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
   bindUsdAuditTooltip(v,drilldowns);
+  const retry=v.querySelector('#retryConsolidatedBanks');
+  if(retry)retry.onclick=()=>{
+    for(const {lookupKey} of missingBanks)CONS.bankLookups.delete(lookupKey);
+    renderConsolidatedFlu(ids);
+  };
+  for(const {company,cached} of missingBanks)if(!cached)loadConsolidatedBanks(company,cutoff);
 }
 
 function usdAuditAmount(amount,currency){

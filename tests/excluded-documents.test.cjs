@@ -28,7 +28,7 @@ function loadApp(state){
     chunk('function canMoveDate(', 'function dateChangeKey('),
     chunk('function dateChangeKey(', 'function recordDateChange('),
     chunk('function bankAccountKey(', 'function openingByBank('),
-    chunk('function consolidatedCompanyFlow(', 'async function loadConsolidated('),
+    chunk('function hasManualOpening(', 'async function loadConsolidated('),
     chunk('async function obtainReport(', 'function apiSection(')
   ].join('\n'),context);
   return {context,update:(source,rows)=>{result={source,date,rows};return context.obtainReport(source)}};

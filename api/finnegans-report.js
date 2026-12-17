@@ -18,16 +18,23 @@ module.exports=async function handler(req,res){
   if(Number(req.headers['content-length'])>24000)return res.status(413).json({error:'La solicitud es demasiado grande.'});
   let body=req.body;
   try{if(typeof body==='string'){if(Buffer.byteLength(body)>24000)throw new Error();body=JSON.parse(body)}}catch{return res.status(400).json({error:'La solicitud no contiene JSON válido.'})}
-  const shared=usersEnabled()||body?.shared===true,config=shared?sharedConfig():null;
-  if(usersEnabled()&&Object.hasOwn(REPORTS,body?.source)){
+  const userMode=usersEnabled();
+  let company=req.cashflowAuth?.company;
+  if(body?.companyId!==undefined){
+    if(!userMode||body.source!=='BCO')return res.status(400).json({error:'Solo se puede indicar otra empresa al consultar saldos bancarios.'});
+    company=req.cashflowAuth.companies.find(entry=>entry.id===body.companyId);
+    if(!company)return res.status(403).json({error:'No tenés acceso a esta empresa.'});
+  }
+  const shared=userMode||body?.shared===true,config=shared?sharedConfig():null;
+  if(userMode&&Object.hasOwn(REPORTS,body?.source)){
     try{
-      const workspace=await readCompanyWorkspace(req.cashflowAuth.company.id),saved=workspace.payload?.filters?.[body.source]||{};
+      const workspace=await readCompanyWorkspace(company.id),saved=workspace.payload?.filters?.[body.source]||{};
       const filters=Object.fromEntries(REPORTS[body.source].fields.filter(key=>typeof saved[key]==='string').map(key=>[key,saved[key]]));
       config.sources[body.source]={filters:{...(config.sources[body.source]?.filters||{}),...filters}};
     }catch{return res.status(503).json({error:'No se pudieron leer los filtros guardados de esta empresa.'})}
   }
   if(shared&&(!Object.hasOwn(REPORTS,body.source)||!config.sources[body.source]))return res.status(503).json({error:'Esta fuente compartida requiere configurar sus filtros en Vercel.'});
-  if(shared)body.filters={...config.sources[body.source].filters,fecha:body.source==='BCO'?body.fecha:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date()),...(usersEnabled()?{empresa:req.cashflowAuth.company.code}:{})};
+  if(shared)body.filters={...config.sources[body.source].filters,fecha:body.source==='BCO'?body.fecha:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date()),...(userMode?{empresa:company.code}:{})};
   let token=body?.access_token;
   if(shared){try{token=await sharedToken()}catch(e){return res.status(e.status||502).json({error:e.message})}}
   if(typeof token!=='string'||!token||token.length>16384||!/^[A-Za-z0-9._~+\/-]+=*$/.test(token))return res.status(400).json({error:'Obtené un token válido antes de consultar el reporte.'});
@@ -37,7 +44,7 @@ module.exports=async function handler(req,res){
     const response=await fetch(url,{method:'GET',redirect:'error',headers:{accept:'application/json'},signal:AbortSignal.timeout(25000)});
     const text=await response.text();
     const diagnostics=reportDiagnostics(url,response,text,token);
-    if(usersEnabled()){
+    if(userMode){
       diagnostics.responseBody='[OCULTO: EL REPORTE INCLUYE OTRAS EMPRESAS]';
       diagnostics.responseTruncated=false;diagnostics.responseCharacters=0;
     }
@@ -54,8 +61,8 @@ module.exports=async function handler(req,res){
     try{payload=JSON.parse(text)}catch{return fail(502,'Finnegans no devolvió un reporte JSON válido. Se conservaron los datos anteriores.')}
     let normalized;
     try{normalized=normalizeReport(body.source,payload,body.filters.fecha,body.filters)}catch(error){return fail(422,error.message)}
-    if(usersEnabled()){
-      const allowed=new Set([companyName(req.cashflowAuth.company.name),companyName(req.cashflowAuth.company.code)]);
+    if(userMode){
+      const allowed=new Set([companyName(company.name),companyName(company.code)]);
       if([...normalized.rows,...(normalized.applications||[])].some(row=>!companyName(row.company)))return fail(422,'El reporte contiene movimientos sin empresa identificable. No se modificaron los datos anteriores.');
       normalized.rows=normalized.rows.filter(row=>allowed.has(companyName(row.company)));
       if(normalized.applications)normalized.applications=normalized.applications.filter(row=>allowed.has(companyName(row.company)));

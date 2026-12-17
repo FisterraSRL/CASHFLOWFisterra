@@ -59,7 +59,7 @@ test('consolidated flow converts all projected sources and adjusted opening bala
   Object.assign(context.S,{ref:today,incChq:false});
   vm.runInContext(chunk('function bankAccountKey(','function openingByBank(')
     +chunk('const openingBankEntry=','function bankOpeningRows(')
-    +chunk('function consolidatedCompanyFlow(','async function loadConsolidated('),context);
+    +chunk('function hasManualOpening(','async function loadConsolidated('),context);
   const row=(s,cat,m,extra={})=>({s,id:s+cat,cat,m,c:'CLP',f:today,...extra});
   const account=row('BCO','Banco Chile',10000,{account:'Cuenta CLP',company:'Empresa chilena',bank:'Banco Chile'});
   const adjustedKey=context.bankAccountKey(account);

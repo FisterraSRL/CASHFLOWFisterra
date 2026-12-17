@@ -109,3 +109,23 @@ test('consolidated views read assigned companies, including executed reports, wi
     assert.equal((await call(consolidatedHandler,'POST',{companyIds:[own.id,own.id]})).statusCode,400);
   }finally{accessible=[own]}
 });
+test('bank balances may be requested for another assigned company at the requested cut-off',async t=>{
+  const date='2026-12-16';
+  accessible=[own,other];
+  t.after(()=>{accessible=[own]});
+  const queried=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    const request=new URL(url);
+    queried.push([...request.searchParams].filter(([key])=>key!=='ACCESS_TOKEN'));
+    return Response.json([
+      {Empresa:own.name,Cuenta:'Cuenta ARS',Moneda:'ARS',SaldoCuenta:5000},
+      {Empresa:other.name,Cuenta:'Cuenta CLP',Moneda:'CLP',SaldoCuenta:6000}
+    ]);
+  });
+  assert.equal((await call(reportHandler,'POST',{source:'BCO',companyId:'unassigned',fecha:date})).statusCode,403);
+  assert.equal((await call(reportHandler,'POST',{source:'CLI',companyId:other.id})).statusCode,400);
+  const result=await call(reportHandler,'POST',{source:'BCO',companyId:other.id,fecha:date});
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(queried,[[['PARAMETER_FechaCorte',date],['PARAMETER_Empresa',other.code]]]);
+  assert.deepEqual(result.body.rows.map(row=>[row.company,row.m]),[[other.name,6000]]);
+});
