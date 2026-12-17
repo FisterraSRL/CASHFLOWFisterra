@@ -3,7 +3,7 @@ const {randomUUID}=require('node:crypto');
 const {authorize}=require('../lib/workspace-auth.cjs');
 const {audit}=require('../lib/auth-store.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
-const {fetchActiveCompanies}=require('../lib/finnegans-companies.cjs');
+const {fetchActiveCompanies,fetchCompanyCatalog,countryCatalogStatus}=require('../lib/finnegans-companies.cjs');
 
 module.exports=async function handler(req,res){
   res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');
@@ -12,7 +12,14 @@ module.exports=async function handler(req,res){
   if(!await authorize(req,res,{admin:true,company:false}))return;
   const sql=req.cashflowAuth.sql;
   try{
-    if(req.method==='GET')return res.status(200).json({companies:await sql`SELECT id,code,name,active,created_at,updated_at FROM cashflow_companies ORDER BY name`});
+    if(req.method==='GET'){
+      const companies=await sql`SELECT id,code,name,active,created_at,updated_at FROM cashflow_companies ORDER BY name`;
+      if(new URL(req.url||'/','http://localhost').searchParams.get('verifyCountry')==='1'){
+        try{return res.status(200).json(countryCatalogStatus(await fetchCompanyCatalog(),companies.filter(company=>company.active)))}
+        catch{return res.status(502).json({error:'No se pudo verificar el país en el catálogo de Finnegans.'})}
+      }
+      return res.status(200).json({companies});
+    }
     if(!['POST','PATCH'].includes(req.method)){res.setHeader('Allow','GET, POST, PATCH');return res.status(405).json({error:'Método no permitido.'})}
     if((req.headers['content-type']||'').split(';')[0].trim().toLowerCase()!=='application/json')return res.status(415).json({error:'El formato debe ser JSON.'});
     if(Number(req.headers['content-length'])>12000)return res.status(413).json({error:'La solicitud es demasiado grande.'});
