@@ -340,7 +340,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.51">v1.0.51</span>
+    <span class="app-version" aria-label="Versión 1.0.52">v1.0.52</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -594,7 +594,6 @@ function tM(value){
   if(AMOUNT_UNIT==='M')return sign+(amount<5e4?nfSmallM:nf1).format(amount/1e6);
   return sign+(AMOUNT_UNIT==='ARS0'?nf0:nf2).format(amount);
 }
-const FX_PENDING=new Set();
 const rateFor=c=>c==='ARS'?1:c==='USD'?S.tc:Number(S.fx?.[c]);
 const missingFx=rows=>[...new Set(rows.map(r=>r.c).filter(c=>c&&c!=='ARS'&&!(rateFor(c)>0)))].sort();
 const loadedMovements=()=>Object.values(S.data).flatMap(d=>d.rows||[]).filter(r=>r.c&&Number.isFinite(r.m));
@@ -1793,7 +1792,7 @@ async function obtainReport(k){
     if(!data||data.source!==k||data.date!==filters.fecha||!Array.isArray(data.rows))throw new Error('Respuesta de reporte no válida. Se conservaron los datos anteriores.');
     if(!data.rows.length){S.data[k].lastCheck={status:'empty',at:data.date,checkedAt:new Date().toISOString()};save();state.message='La consulta no devolvió registros. Se conservaron los datos actuales; usá Quitar si querés vaciar esta fuente.';return {status:'empty'}}
     const withoutRate=missingFx(data.rows);
-    if(withoutRate.length){withoutRate.forEach(code=>FX_PENDING.add(code));throw new Error('Faltan cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Cargalas en Datos y fuentes y repetí la consulta; se conservaron los datos anteriores.')}
+    if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     const warnings=Array.isArray(data.warnings)?data.warnings:[];
     const extra=k==='EJC'||k==='EJP'?{applications:Array.isArray(data.applications)?data.applications:[],summary:data.summary||null,period:data.period||null}:{};
     ensureDateChanges();prepareSourceReplacement(k);restorePendingDates(k,data.rows);S.data[k]={rows:data.rows,orig:'Finnegans · API',at:data.date,queriedAt:new Date().toISOString(),lastCheck:{status:'updated',at:data.date,checkedAt:new Date().toISOString()},filters:{...filters},warnings,...extra};CONS.key='';save();
@@ -1856,14 +1855,47 @@ async function freshFinnegansToken(){
   }catch(err){FAPI.error=true;FAPI.message=err.name==='TimeoutError'||err.name==='AbortError'?'La solicitud demoró demasiado. Intentá nuevamente.':err instanceof TypeError?'No se pudo conectar. Revisá tu conexión e intentá nuevamente.':err.message;throw new Error(FAPI.message)}
   finally{FAPI.authPending--;FAPI.busy=FAPI.authPending>0;if(S.tab==='dat')renderDat()}
 }
-function fxSection(){
-  const codes=[...new Set(['USD','MXN','CLP','COP',...Object.keys(S.fx),...FX_PENDING,...loadedMovements().map(r=>r.c)])].filter(c=>/^[A-Z]{3}$/.test(c)&&c!=='ARS').sort();
-  const rows=codes.map(c=>`<div class="fld"><label for="fx-${c}">1 ${c} = pesos argentinos</label><input class="num" id="fx-${c}" data-fx="${c}" inputmode="decimal" placeholder="Ingresar cotización" value="${rateFor(c)>0?esc(String(rateFor(c)).replace('.',',')):''}"></div>`).join('');
-  return `<div class="card" style="margin-bottom:16px"><h2>Cotizaciones a pesos argentinos</h2><p class="sub">Usá la cotización actual de cada moneda. Se guarda con los datos de esta instalación y se aplica al flujo proyectado. Los importes originales siguen visibles en los comprobantes.</p><div class="report-grid">${rows}</div><div class="act"><input id="fxNewCode" maxlength="3" placeholder="Otra moneda (ej. EUR)" aria-label="Código de otra moneda" style="max-width:185px"><button type="button" class="btn" id="fxAdd">Agregar moneda</button></div><div class="msg" id="fxMessage" role="status"></div></div>`;
+const FINNEGANS_FX={busy:false,data:null,error:'',selection:''};
+const quoteFormat=new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:8});
+function fxCompanyIds(){
+  const ids=consolidatedIds();
+  return ids.length?ids:[AUTH.company.id];
+}
+function finnegansFxSection(){
+  if(AUTH.mode!=='users'||!AUTH.company)return '<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Disponible con inicio de sesión por usuario y una empresa seleccionada.</p></div>';
+  const {busy}=FINNEGANS_FX;
+  const {data,error}=FINNEGANS_FX.selection===fxCompanyIds().join(',')?FINNEGANS_FX:{};
+  const status=[error,...(data?.companiesWithoutCountry||[]).map(name=>name+': sin código de país en el catálogo activo de Finnegans.')].filter(Boolean);
+  const rows=(data?.results||[]).flatMap(result=>{
+    const country=esc(result.countryCode),companies=esc(result.companies.map(company=>[company.name,company.principalCurrency].filter(Boolean).join(' · ')).join(', '));
+    const label=`<td>${country}</td><td>${companies}</td>`;
+    if(result.error||!result.quotes.length)return [`<tr>${label}<td colspan="5">${esc(result.error||'Sin cotización para la fecha consultada.')}</td></tr>`];
+    const money=value=>value===null?'–':quoteFormat.format(value);
+    return result.quotes.map(quote=>`<tr>${label}<td>${fd(result.date)}</td><td>${esc(quote.effectiveDate||'–')}</td><td>${money(quote.rate)}</td><td>${money(quote.buy)}</td><td>${money(quote.sell)}</td></tr>`);
+  }).join('');
+  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Consulta de Finnegans para la empresa actual y las seleccionadas en el consolidado. Los valores se muestran como referencia.</p>
+    <button class="btn" type="button" id="finnegansFxFetch"${busy?' disabled':''}>${busy?'Consultando…':'Obtener cotizaciones por API'}</button>
+    <div class="msg${status.length?' err':''}" role="status">${status.map(message=>`<div>${esc(message)}</div>`).join('')}</div>
+    ${rows?`<div class="tblwrap"><table><thead><tr><th>País</th><th>Empresas</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización</th><th>Compra</th><th>Venta</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}</div>`;
+}
+async function loadFinnegansFx(){
+  if(FINNEGANS_FX.busy)return;
+  const ids=fxCompanyIds();
+  FINNEGANS_FX.selection=ids.join(',');
+  FINNEGANS_FX.busy=true;FINNEGANS_FX.data=null;FINNEGANS_FX.error='';renderDat();
+  const query=new URLSearchParams();
+  for(const id of ids)query.append('companyId',id);
+  try{
+    const response=await fetch('/api/finnegans-exchange-rates?'+query,{cache:'no-store',signal:AbortSignal.timeout(85000)});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'No se pudieron obtener las cotizaciones.');
+    FINNEGANS_FX.data=data;
+  }catch(error){FINNEGANS_FX.error=error.name==='TimeoutError'?'La consulta de cotizaciones demoró demasiado.':error.message}
+  finally{FINNEGANS_FX.busy=false;if(S.tab==='dat')renderDat()}
 }
 function renderDat(){
   const v=$('#v-dat');
-  v.innerHTML=workspaceSection()+sourceHealthSection()+pendingDatesSection()+apiSection()+fxSection()+batchSection()+`<div class="srcs">${Object.entries(SRC).map(([k,s])=>{const d=S.data[k],n=d.rows.length,ej=d.rows.some(r=>r.ej);
+  v.innerHTML=workspaceSection()+sourceHealthSection()+pendingDatesSection()+apiSection()+finnegansFxSection()+batchSection()+`<div class="srcs">${Object.entries(SRC).map(([k,s])=>{const d=S.data[k],n=d.rows.length,ej=d.rows.some(r=>r.ej);
     const tot=['PPTO','EJC','EJP'].includes(k)?null:d.rows.reduce((a,r)=>a+ars(r),0);
     return `<div class="card src"><div class="hd"><div><div class="h2">${s.n}</div><div class="st">${s.d}</div></div>${n?(ej?'<span class="chip ej">Ejemplo</span>':`<span class="chip" style="color:var(--good)">Cargado</span>`):'<span class="chip">Sin datos</span>'}</div>
     <div class="st">${n?`${nf0.format(n)} registros${tot!=null?' · '+$M(tot):''}${d.orig?' · '+esc(d.orig):''}${d.at?' · '+fd(d.at):''}`:'Pendiente de carga'}</div>
@@ -1882,7 +1914,7 @@ function renderDat(){
   <li><b>Préstamos, leasing y planes ARCA</b>: los que estén registrados en Finnegans vienen del DW; el resto sigue por plantilla Excel.</li>
   <li><b>Cobros y pagos ejecutados</b>: movimientos reales de tesorería por tipo.</li>
   <li><b>Saldo de bancos</b>: saldo de cada cuenta a la fecha de corte seleccionada.</li></ul>
-  <p>Las consultas a Finnegans se ejecutan solo al seleccionar Obtener por API o Actualizar APIs. La conexión al datawarehouse sigue pendiente.</p></div>
+  <p>Las consultas de datos se ejecutan al seleccionar Obtener por API, Actualizar APIs u Obtener cotizaciones por API. La conexión al datawarehouse sigue pendiente.</p></div>
   <div style="margin-top:10px"><button class="btn" id="resetAll">Restablecer los datos originales</button> <span class="msg" id="msg-reset"></span></div></div>`;
   if($('#finnegansForm')){
   $('#finnegansForm').onsubmit=requestFinnegansToken;
@@ -1896,6 +1928,7 @@ function renderDat(){
   if($('#apiDisconnect'))$('#apiDisconnect').onclick=()=>{clearTimeout(FAPI.timer);FAPI.token='';FAPI.expiresAt=0;FAPI.message='Token eliminado de esta sesión.';FAPI.error=false;renderDat()};
   }
   if($('#testSharedConnection'))$('#testSharedConnection').onclick=testSharedConnection;
+  if($('#finnegansFxFetch'))$('#finnegansFxFetch').onclick=loadFinnegansFx;
   if($('#workspaceSaveNow'))$('#workspaceSaveNow').onclick=()=>{WORKSPACE.dirty=true;flushWorkspaceSave()};
   if($('#workspaceSignOut'))$('#workspaceSignOut').onclick=()=>{try{sessionStorage.removeItem('cf-access-key-v1')}catch{}location.reload()};
   bindDateChangeTabs(v);
@@ -1904,13 +1937,6 @@ function renderDat(){
     if(change.lastSentDate){change.date=change.lastSentDate;change.status='sent'}else delete S.dateChanges[key];
     for(const d of Object.values(S.data))for(const r of d.rows||[])if(canMoveDate(r)&&dateChangeKey(r)===key){if(change?.lastSentDate&&change.lastSentDate!==r.f)S.ovr[r.id]=change.lastSentDate;else delete S.ovr?.[r.id]}
     save();renderAll()});
-  v.querySelectorAll('[data-fx]').forEach(input=>input.onchange=()=>{
-    const code=input.dataset.fx,value=num(input.value);
-    if(value>0&&Number.isFinite(value)&&value<1e12){if(code==='USD')S.tc=value;else S.fx[code]=value;FX_PENDING.delete(code);save();renderAll();return}
-    if(!input.value.trim()&&!loadedMovements().some(r=>r.c===code)){if(code==='USD')S.tc=0;else delete S.fx[code];save();renderAll();return}
-    const msg=$('#fxMessage');msg.className='msg err';msg.textContent='Ingresá una cotización positiva para '+code+' antes de proyectar sus movimientos.';
-  });
-  $('#fxAdd').onclick=()=>{const code=$('#fxNewCode').value.trim().toUpperCase();if(!/^[A-Z]{3}$/.test(code)||code==='ARS'){$('#fxMessage').textContent='Ingresá un código de moneda de tres letras, distinto de ARS.';return}FX_PENDING.add(code);renderDat();$('#fx-'+code).focus()};
   $('#updateAllApis').onclick=updateAllApis;
   v.querySelectorAll('[data-exec-results]').forEach(button=>button.onclick=()=>setTab('eje'));
   if(API_BATCH.busy)v.querySelectorAll('#finnegansForm input,#finnegansForm button,#testSharedConnection,[data-ex],#resetAll').forEach(node=>node.disabled=true);
@@ -1962,7 +1988,7 @@ function handleFile(k,file){const msg=$('#msg-'+k);if(!file)return;msg.className
     const rows=raw.map(o=>{const r={};for(const[a,b]of Object.entries(o))r[nk(a)]=b;return r});
     const need=(SRC[k].req||SRC[k].tpl.map(nk)).map(nk);const miss=need.filter(c=>!(c in rows[0]));
     if(miss.length)throw new Error('Faltan columnas: '+miss.join(', ')+'. Revisá que la fila 1 tenga los encabezados.');
-    const out=parse(k,rows),withoutRate=missingFx(out);if(withoutRate.length){withoutRate.forEach(code=>FX_PENDING.add(code));renderDat();throw new Error('Faltan cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Cargalas y volvé a subir el archivo.')}
+    const out=parse(k,rows),withoutRate=missingFx(out);if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     prepareSourceReplacement(k);S.data[k]={rows:out,orig:'Excel · '+file.name,at:reportToday()};save();renderAll();
     const m2=$('#msg-'+k);if(m2){m2.className='msg ok';m2.textContent=out.length+' registros cargados.'}
   }catch(err){const current=$('#msg-'+k)||msg;current.className='msg err';current.textContent='No se pudo cargar: '+err.message}};rd.readAsArrayBuffer(file)}

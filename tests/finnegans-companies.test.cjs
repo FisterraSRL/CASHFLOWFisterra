@@ -24,3 +24,10 @@ test('company catalog calls the Finnegans list on the server with a fresh token'
   };
   assert.deepEqual(await fetchActiveCompanies(),[{code:'EMPRE01',name:'Empresa Activa'}]);
 });
+
+test('company catalog preserves Finnegans country and principal currency codes',()=>{
+  assert.deepEqual(activeCompanies([
+    {Codigo:'EMPRE01',Empresa:'Empresa Chile',Activo:true,Codigopais:' CHL ',Codigomonedaprincipal:'PESCL'},
+    {Codigo:'EMPRE02',Empresa:'Empresa inactiva',Activo:false,Codigopais:'ARG'}
+  ]),[{code:'EMPRE01',name:'Empresa Chile',countryCode:'CHL',principalCurrency:'PESCL'}]);
+});

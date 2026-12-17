@@ -56,7 +56,7 @@ Cada usuario debe tener su propia cuenta. La contraseña inicial se comunica por
 
 - **Fecha de corte:** punto de partida de la proyección. Si cambia, volvé a consultar el saldo bancario para esa fecha o ingresá un saldo manual correspondiente.
 - **Saldo bancos al corte:** suma de las cuentas obtenidas por API cuando la fecha coincide con el corte y existen las cotizaciones necesarias. Si no hay saldo API válido, se puede cargar uno manual.
-- **TC USD y cotizaciones:** equivalencia de cada moneda en pesos argentinos. Se configuran en **Datos y fuentes**. Una moneda sin cotización impide calcular importes conjuntos confiables.
+- **TC USD:** equivalencia de un dólar en pesos argentinos que usa la proyección. La consulta de cotizaciones de Finnegans se muestra como referencia en **Datos y fuentes**.
 - **Horizonte:** 30 días, 90 días, 6 meses o 12 meses.
 - En **Importes detallados**, elegí pesos con centavos, pesos sin decimales, **Miles** o **Millones**. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.
 - **Agrupar por:** día, semana, mes o año para el flujo.
@@ -117,7 +117,7 @@ Cada fuente tiene su propia tarjeta. Las principales son **Saldo de bancos**, **
 - **Obtener por API:** consulta una fuente. Sus filtros se guardan por empresa; el código de empresa lo incorpora la aplicación según la empresa seleccionada.
 - **Actualizar APIs:** consulta consecutivamente las fuentes API configuradas. Al terminar, revisá el resultado individual y **Estado de los datos**. Una fuente fallida conserva los datos anteriores; el conjunto puede mezclar fechas.
 - **Subir Excel:** carga la fuente desde un archivo compatible. **Quitar** elimina la carga de esa tarjeta; verificá la empresa actual antes de usarlo.
-- **Cotizaciones a pesos argentinos:** cargá el valor de una unidad de moneda en pesos. Se usa en las vistas que convierten importes.
+- **Cotización del dólar por país:** pulsá **Obtener cotizaciones por API** para consultar Finnegans para la empresa actual y las seleccionadas en el consolidado. La consulta usa la fecha del día y agrupa las empresas que comparten país.
 - **Saldo de bancos:** muestra cuenta, banco, moneda y saldo. Consultalo de nuevo al cambiar la fecha de corte. La conciliación bancaria se verifica aparte.
 
 Los cambios de parámetros y datos se guardan automáticamente en la base de esta instalación. Recargar la página recupera el último estado guardado, pero **no ejecuta de nuevo las APIs**. **Actualizar vista** de varias empresas tampoco consulta Finnegans.
@@ -135,7 +135,7 @@ Los cambios de parámetros y datos se guardan automáticamente en la base de est
 
 **Al comenzar:** elegí la empresa, revisá fecha de corte, saldo y cotizaciones. Ejecutá **Actualizar APIs** o las fuentes necesarias y comprobá el estado de cada una. Después revisá Resumen, Flujo y Vencimientos.
 
-**Si falta una empresa:** pedí al administrador que confirme que esté activa y asignada a tu usuario. **Si falta una cotización:** cargala en Datos y fuentes de la empresa correspondiente. **Si una API falla:** revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. **Si los totales conjuntos no coinciden:** compará fechas de actualización, cotizaciones y exclusiones de cada empresa. **Si olvidaste la contraseña:** solicitá al administrador una nueva hasta que se habilite la recuperación por correo.
+**Si falta una empresa:** pedí al administrador que confirme que esté activa y asignada a tu usuario. **Si falta una cotización de referencia:** verificá el código de país de la empresa y la cotización en Finnegans. **Si una API falla:** revisá los filtros y el resultado de esa tarjeta; los datos anteriores se conservan. **Si los totales conjuntos no coinciden:** compará fechas de actualización, cotizaciones y exclusiones de cada empresa. **Si olvidaste la contraseña:** solicitá al administrador una nueva hasta que se habilite la recuperación por correo.
 
 **Importante:** el cashflow es una proyección basada en los datos cargados. Revisá alertas de datos incompletos, conciliación bancaria y comprobantes antes de tomar decisiones.
 
