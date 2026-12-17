@@ -149,6 +149,10 @@ section.view{padding:22px;border:var(--fs-hairline);border-radius:var(--fs-radiu
 .ico{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff}
 .ico.crit{background:var(--crit)} .ico.serious{background:var(--serious)} .ico.warn{background:var(--warn);color:#2a1d00} .ico.good{background:var(--good)}
 .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.usd-tooltip{position:fixed;inset:auto;margin:0;width:min(25rem,calc(100vw - 16px));max-height:min(19rem,calc(100vh - 16px));overflow:auto;overscroll-behavior:contain;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 8px 30px #12324530;font-size:.86rem}
+.usd-tooltip ul{margin:8px 0 0;padding:0;list-style:none}
+.usd-tooltip li{padding:6px 0;border-top:1px solid var(--line)}
+.usd-tooltip li strong{display:block}
 table{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;width:max-content;min-width:100%}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-size:13px}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--panel2);position:sticky;top:0}
@@ -340,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.57">v1.0.57</span>
+    <span class="app-version" aria-label="Versión 1.0.58">v1.0.58</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -861,11 +865,11 @@ function renderConsolidatedFlu(ids){
   const auditValue=(value,title,items,force=false)=>{
     if(!force&&!showAmount(value))return tM(value);
     const index=drilldowns.push({value,title,items})-1;
-    return `<span style="white-space:nowrap">${tM(value)} <button type="button" class="lnk" data-usd-audit="${index}" title="Ver cálculo en USD" aria-label="Ver cálculo en USD · ${esc(title)}">ⓘ</button></span>`;
+    return `<span style="white-space:nowrap">${tM(value)} <button type="button" class="lnk" data-usd-audit="${index}" aria-label="Ver cálculo en USD · ${esc(title)}">ⓘ</button></span>`;
   };
   const line=(label,values,details,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0),totalDetails=()=>details(null),force=false)=>
     `<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${auditValue(values(c),label+' · '+head(c),()=>details(c),force)}</td>`).join('')}<td>${auditValue(totalValue,label+' · Total',totalDetails,force)}</td></tr>`;
-  const bankRows=bankEntries.map(bank=>`<tr class="subrow" data-opening-bank><td>${esc([bank.company,bank.name,bank.account].filter(Boolean).join(' · '))}</td><td>${auditValue(bank.value,bank.company+' · '+(bank.account||bank.name),()=>[bank],true)}<div class="note">${esc(usdAuditQuote(bank.conversion))}</div></td><td colspan="${cols.length}"></td></tr>`).join('');
+  const bankRows=bankEntries.map(bank=>`<tr class="subrow" data-opening-bank><td>${esc([bank.company,bank.name,bank.account].filter(Boolean).join(' · '))}</td><td>${auditValue(bank.value,bank.company+' · '+(bank.account||bank.name),()=>[bank],true)}</td><td colspan="${cols.length}"></td></tr>`).join('');
   const first=cols[0],last=cols.at(-1);
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
   v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
@@ -881,23 +885,24 @@ function renderConsolidatedFlu(ids){
   ${CATS_OUT.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('')}
   ${line('Flujo neto',c=>total[c].in+total[c].out,c=>detailRows(c,()=>true),'tot')}
   ${line('Saldo final',c=>sum(c,'closing'),c=>through(c,true),'tot',sum(last,'closing'),()=>through(last,true),true)}
-  </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p></div>`;
+  </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p><div id="usdAuditTooltip" class="usd-tooltip" role="tooltip" popover="auto"></div></div>`;
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
-  v.querySelectorAll('[data-usd-audit]').forEach(button=>button.onclick=()=>openUsdAudit(drilldowns[Number(button.dataset.usdAudit)],button));
+  bindUsdAuditTooltip(v,drilldowns);
 }
 
 function usdAuditAmount(amount,currency){
   return Number.isFinite(amount)?[currency,quoteFormat.format(amount)].filter(Boolean).join(' '):'s/d';
 }
-function usdAuditQuote(entry){
-  if(entry.method==='direct')return 'Ya informado en USD';
+function usdAuditFormula(entry){
+  const original=usdAuditAmount(entry.source,entry.currency),usd=usdAuditAmount(entry.usd,'USD');
+  if(entry.rate)return `${original} ÷ ${quoteFormat.format(entry.rate)} ${entry.currency}/USD = ${usd}`;
+  if(entry.method==='direct')return `${entry.currency==='USD'?'':original+' · '}${usd} · importe informado`;
   if(entry.method==='noBalance')return 'Falta el saldo al corte';
-  if(entry.method==='missing')return 'Sin conversión disponible';
-  if(entry.method==='zero')return 'Saldo cero';
-  return `${usdAuditAmount(entry.source,entry.currency)} ÷ ${quoteFormat.format(entry.rate)}`;
+  if(entry.method==='missing')return `${original} · Sin conversión disponible`;
+  return usd;
 }
-function openUsdAudit({title,value,items},trigger){
+function usdAuditTooltipContent({title,value,items}){
   const groups=new Map();
   for(const row of items()){
     const {usd,source,currency,rate,method}=row.conversion;
@@ -907,15 +912,50 @@ function openUsdAudit({title,value,items},trigger){
     const group=groups.get(key);
     group.source+=source??NaN;group.usd+=usd;
   }
-  const rows=[...groups.values()].map(entry=>{
-    const rate=entry.rate?`${quoteFormat.format(entry.rate)} ${entry.currency}/USD`:usdAuditQuote(entry);
-    const origin=entry.method==='principal'?' · moneda principal':entry.method==='original'?' · moneda de origen':'';
-    return `<tr><td>${esc([entry.company,entry.origin].join(' · ')+origin)}</td><td>${esc(usdAuditAmount(entry.source,entry.currency))}</td><td>${esc(rate)}</td><td>${esc(usdAuditAmount(entry.usd,'USD'))}</td></tr>`;
-  }).join('');
-  const host=$('#drawerHost');
-  host.innerHTML=`<div class="scrim" data-x></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><div><div class="h2">${esc(title)}</div><div class="note">Total ${esc(usdAuditAmount(value,'USD'))}</div></div><button type="button" class="btn" data-x>Cerrar</button></header><div class="body"><div class="tblwrap"><table><thead><tr><th>Empresa y origen</th><th>Importe de origen</th><th>Cotización</th><th>Importe en USD</th></tr></thead><tbody>${rows}</tbody></table></div></div></aside>`;
-  host.querySelectorAll('[data-x]').forEach(button=>button.onclick=()=>{closeDrawer();trigger.focus()});
-  host.querySelector('.btn[data-x]').focus();
+  const rows=[...groups.values()].map(entry=>
+    `<li><strong>${esc([entry.company,entry.origin].filter(Boolean).join(' · '))}</strong><span>${esc(usdAuditFormula(entry))}</span></li>`).join('');
+  return `<strong>${esc(title)} · ${esc(usdAuditAmount(value,'USD'))}</strong>${rows?`<ul>${rows}</ul>`:''}`;
+}
+function bindUsdAuditTooltip(view,details){
+  const tooltip=view.querySelector('#usdAuditTooltip');
+  let active=null,pinned=false,hideTimer;
+  const close=()=>{
+    clearTimeout(hideTimer);
+    active?.removeAttribute('aria-describedby');active=null;pinned=false;
+    if(tooltip.matches(':popover-open'))tooltip.hidePopover();
+  };
+  const hideSoon=()=>{
+    clearTimeout(hideTimer);
+    if(!pinned)hideTimer=setTimeout(()=>{if(!active?.matches(':hover,:focus')&&!tooltip.matches(':hover'))close()},180);
+  };
+  const position=()=>{
+    if(!active)return;
+    const anchor=active.getBoundingClientRect(),width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+    tooltip.style.left=Math.max(8,Math.min(anchor.left,innerWidth-width-8))+'px';
+    tooltip.style.top=(anchor.bottom+height+14<=innerHeight?anchor.bottom+6:Math.max(8,anchor.top-height-6))+'px';
+  };
+  const show=button=>{
+    clearTimeout(hideTimer);
+    if(active===button&&tooltip.matches(':popover-open'))return;
+    active?.removeAttribute('aria-describedby');
+    active=button;pinned=false;
+    tooltip.innerHTML=usdAuditTooltipContent(details[Number(button.dataset.usdAudit)]);
+    if(!tooltip.matches(':popover-open'))tooltip.showPopover();
+    position();
+    button.setAttribute('aria-describedby',tooltip.id);
+  };
+  tooltip.onpointerenter=()=>clearTimeout(hideTimer);
+  tooltip.onpointerleave=hideSoon;
+  tooltip.ontoggle=event=>{if(event.newState==='closed'&&!tooltip.matches(':popover-open'))close()};
+  view.querySelector('.tblwrap').addEventListener('scroll',position,{passive:true});
+  view.querySelectorAll('[data-usd-audit]').forEach(button=>{
+    button.onpointerenter=event=>{if(event.pointerType!=='touch')show(button)};
+    button.onpointerleave=hideSoon;
+    button.onfocus=()=>show(button);
+    button.onblur=hideSoon;
+    button.onclick=()=>{if(pinned&&active===button)close();else{show(button);pinned=true}};
+    button.onkeydown=event=>{if(event.key==='Escape')close()};
+  });
 }
 
 /* ---------- drawer ---------- */
