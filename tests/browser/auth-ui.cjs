@@ -32,7 +32,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       if(ids.length!==2||ids[0]!==company.id||ids[1]!==second.id)return json(400,{error:'Selección inválida'});
       const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
       const state=(name,saldo,cobro,pago)=>({saldo,saldoFecha:today,saldoManualSet:true,tc:1000,fx:{CLP:2},data:{
-        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',principalAmount:cobro,secondaryAmount:name===second.name?null:cobro/10}],at:today},
+        CLI:{rows:[{s:'CLI',id:name+'-CLI',company:name,p:'Cliente',cat:'Cobranza clientes',f:today,m:cobro,c:'ARS',principalAmount:name===second.name?cobro:cobro*2,principalCurrency:name===second.name?'CLP':'ARS',secondaryAmount:name===second.name?null:cobro/10}],at:today},
         PRV:{rows:[{s:'PRV',id:name+'-PRV',company:name,p:'Proveedor',cat:'Proveedores',f:today,m:-pago,c:'ARS',secondaryAmount:-pago/10}],at:today},
         CHP:{rows:[],lastCheck:{status:'empty'}},CHT:{rows:[],lastCheck:{status:'empty'}},
         BCO:{at:today,rows:[{account:'CC USD',bank:'Banco de prueba',c:'USD',m:saldo}]},
@@ -116,7 +116,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const audit=page.getByRole('tooltip');
     await audit.waitFor({state:'visible'});
     assert.match(await audit.innerText(),/CLP 60,00 ÷ 10,00 CLP\/USD = USD 6,00/);
-    assert.match(await audit.innerText(),/importe informado/);
+    assert.match(await audit.innerText(),/ARS 80,00 · USD 4,00 informado · TC implícito del subtotal 20,00 ARS\/USD/);
+    assert.match(await audit.innerText(),/importe informado en USD/);
     assert.match(await audit.innerText(),/USD 305,00/);
     await auditIcon.press('Escape');
     await audit.waitFor({state:'hidden'});
