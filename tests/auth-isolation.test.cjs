@@ -142,3 +142,43 @@ test('Chilean supplier balances retain their principal currency from the company
   assert.equal(result.body.rows[0].principalCurrency,'CLP');
   assert.equal(result.body.rows[0].principalAmount,-100000);
 });
+test('empty bank report retries with the assigned ERP company ID and its principal currency',async t=>{
+  const date='2026-12-28',requested=[];
+  accessible=[own,other];
+  t.after(()=>{accessible=[own]});
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([
+      {Codigo:own.code,Empresa:own.name,EmpresaId:12,Activo:true},
+      {Codigo:other.code,Empresa:other.name,EmpresaId:8116,CodigoPais:'CHL',CodigoMonedaPrincipal:'CL',Activo:true}
+    ]);
+    assert.equal(url.searchParams.get('PARAMETER_FechaCorte'),date);
+    const selector=url.searchParams.get('PARAMETER_Empresa');
+    requested.push(selector);
+    return Response.json(selector==='8116'?[
+      {Empresa:own.name,Cuenta:'Cuenta ajena sin moneda'},
+      {Empresa:other.name,Cuenta:'Banco extranjero USD',SaldoCuenta:6000}
+    ]:[]);
+  });
+  const result=await call(reportHandler,'POST',{source:'BCO',companyId:other.id,fecha:date});
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(requested,[other.code,'8116']);
+  assert.deepEqual(result.body.rows.map(row=>[row.company,row.m,row.c]),[[other.name,6000,'CLP']]);
+  assert.equal(JSON.stringify(result.body).includes(own.name),false);
+});
+test('the bank fallback without a company parameter only returns the assigned company',async t=>{
+  const requested=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([{Codigo:own.code,Empresa:own.name,Activo:true}]);
+    const selector=url.searchParams.get('PARAMETER_Empresa');
+    requested.push(selector);
+    return Response.json(selector?[]:[
+      {Empresa:other.name,Cuenta:'Foreign account',Moneda:'CLP',SaldoCuenta:9000},
+      {Empresa:own.name,Cuenta:'Cuenta ARS',Moneda:'ARS',SaldoCuenta:0}
+    ]);
+  });
+  const result=await call(reportHandler,'POST',{source:'BCO',fecha:'2026-12-28'});
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(requested,[own.code,null]);
+  assert.deepEqual(result.body.rows.map(row=>[row.company,row.m]),[[own.name,0]]);
+  assert.equal(JSON.stringify(result.body).includes('Foreign account'),false);
+});

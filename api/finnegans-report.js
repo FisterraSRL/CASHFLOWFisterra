@@ -5,7 +5,7 @@ const {sharedConfig,sharedToken}=require('../lib/finnegans-shared.cjs');
 const {authorize}=require('../lib/workspace-auth.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
 const {readCompanyWorkspace}=require('../lib/company-workspace.cjs');
-const {fetchCompanyCatalog,companyCurrencyMetadata}=require('../lib/finnegans-companies.cjs');
+const {fetchCompanyCatalog,companyCurrencyMetadata,companyReportId}=require('../lib/finnegans-companies.cjs');
 const companyName=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
 
 module.exports=async function handler(req,res){
@@ -41,15 +41,17 @@ module.exports=async function handler(req,res){
   if(typeof token!=='string'||!token||token.length>16384||!/^[A-Za-z0-9._~+\/-]+=*$/.test(token))return res.status(400).json({error:'Obtené un token válido antes de consultar el reporte.'});
   let url;
   try{url=reportUrl(body.source,body.filters,token)}catch(error){return res.status(400).json({error:error.message})}
-  try{
-    const response=await fetch(url,{method:'GET',redirect:'error',headers:{accept:'application/json'},signal:AbortSignal.timeout(25000)});
+  const bankCompany=userMode&&body.source==='BCO'?{name:company.name,code:company.code}:null;
+  const attempts=[];
+  async function readReport(url,signal){
+    const response=await fetch(url,{method:'GET',redirect:'error',headers:{accept:'application/json'},signal});
     const text=await response.text();
     const diagnostics=reportDiagnostics(url,response,text,token);
     if(userMode){
       diagnostics.responseBody='[OCULTO: EL REPORTE INCLUYE OTRAS EMPRESAS]';
       diagnostics.responseTruncated=false;diagnostics.responseCharacters=0;
     }
-    const fail=(status,error)=>res.status(status).json({error,diagnostics});
+    const fail=(status,error)=>({status,error,diagnostics});
     if(!response.ok){
       if(response.status===401||response.status===403)return fail(401,'Finnegans rechazó el acceso. Renová el token y verificá los permisos del usuario.');
       if(response.status===400)return fail(400,'Finnegans rechazó los parámetros. Revisá los códigos de los filtros.');
@@ -61,7 +63,34 @@ module.exports=async function handler(req,res){
     let payload;
     try{payload=JSON.parse(text)}catch{return fail(502,'Finnegans no devolvió un reporte JSON válido. Se conservaron los datos anteriores.')}
     let normalized;
-    try{normalized=normalizeReport(body.source,payload,body.filters.fecha,body.filters)}catch(error){return fail(422,error.message)}
+    try{normalized=normalizeReport(body.source,payload,body.filters.fecha,{...body.filters,bankCompany})}catch(error){return fail(422,error.message)}
+    return {status:200,normalized,diagnostics};
+  }
+  try{
+    const signal=AbortSignal.timeout(bankCompany?40000:25000);
+    let result=await readReport(url,signal);
+    if(bankCompany&&result.status===200&&!result.normalized.rows.length){
+      attempts.push({filter:'Código de empresa',status:result.diagnostics.status});
+      let id;
+      try{
+        const catalog=await fetchCompanyCatalog(token,4000);
+        id=companyReportId(catalog,company.code);
+        const principal=companyCurrencyMetadata(catalog,new Set([company.code])).get(company.code)?.principalCurrency;
+        if(principal)bankCompany.currency=currencyCode(principal);
+      }catch{/* The exact-date unfiltered query can still identify rows by company. */}
+      if(id&&id!==company.code){
+        result=await readReport(reportUrl('BCO',{...body.filters,empresa:id},token),signal);
+        attempts.push({filter:'EmpresaID',status:result.diagnostics.status});
+      }
+      if(result.status===400||result.status===200&&!result.normalized.rows.length){
+        result=await readReport(reportUrl('BCO',{...body.filters,empresa:''},token),signal);
+        attempts.push({filter:'Sin filtro de empresa',status:result.diagnostics.status});
+      }
+    }
+    const {status,error,normalized,diagnostics}=result;
+    if(attempts.length)diagnostics.bankAttempts=attempts;
+    const fail=(status,error)=>res.status(status).json({error,diagnostics});
+    if(status!==200)return fail(status,error);
     if(userMode){
       const allowed=new Set([companyName(company.name),companyName(company.code)]);
       if([...normalized.rows,...(normalized.applications||[])].some(row=>!companyName(row.company)))return fail(422,'El reporte contiene movimientos sin empresa identificable. No se modificaron los datos anteriores.');
