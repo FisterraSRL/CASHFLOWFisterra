@@ -10,7 +10,7 @@ const context=vm.createContext({reportToday:()=>today,
   AUTH:{company:{id:'chile',name:'Empresa chilena'}},
   S:{data:{CLI:{rows:[{s:'CLI',principalAmount:123000,secondaryAmount:123}]},PRV:{rows:[]}}},
   FINNEGANS_FX:{data:{results:[
-    {date:today,companies:[{id:'chile',principalCurrency:'CLP'}],quotes:[{rate:1000,buy:990}]},
+    {countryCode:'CHL',date:today,companies:[{id:'chile',principalCurrency:'CL'}],quotes:[{rate:1000,buy:990}]},
     {date:today,companies:[{id:'argentina',principalCurrency:'PES'}],quotes:[{sell:1628,buy:1590}]}
   ]}}
 });

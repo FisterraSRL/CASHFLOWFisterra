@@ -50,6 +50,22 @@ test('only explicit exclusions affect the consolidated flow and persist when an 
   assert.equal(context.consolidatedCompanyFlow(workspace,['ATR']).cells.ATR.in,100);
 });
 
+test('the supplier API can replace balances in CLP without a CLP to ARS rate',async()=>{
+  const state={ref:date,data:{PRV:{rows:[]}}};
+  const {context,update}=loadApp(state);
+  Object.assign(context,{
+    AUTH:{mode:'users'},WORKSPACE:{mode:'ready'},flushWorkspaceSave:async()=>{},
+    SHARED:{enabled:true,sources:{PRV:{filters:{}}}},
+    REPORT_STATE:{PRV:{filters:{}}},SRC:{PRV:{n:'Proveedores'}},
+    missingFx:rows=>rows.some(row=>row.c==='CLP')?['CLP']:[]
+  });
+  const balance={...invoice,s:'PRV',id:'PRV-CLP',c:'CLP',m:-100000,principalAmount:-100000,principalCurrency:'CLP'};
+  assert.equal((await update('PRV',[balance])).status,'updated');
+  assert.equal(state.data.PRV.rows[0].principalAmount,-100000);
+  assert.equal((await update('PRV',[{...balance,principalAmount:null}])).status,'error');
+  assert.equal(state.data.PRV.rows[0].principalAmount,-100000);
+});
+
 test('an excluded check stays excluded when it returns in a later report',async()=>{
   const state={data:{CLI:{rows:[]},CHT:{rows:[cheque]}},inc:{}};
   const {context,update}=loadApp(state);

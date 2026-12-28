@@ -1,10 +1,11 @@
 'use strict';
-const {REPORTS,reportUrl,normalizeReport}=require('../lib/finnegans-reports.cjs');
+const {REPORTS,reportUrl,normalizeReport,currencyCode}=require('../lib/finnegans-reports.cjs');
 const {reportDiagnostics}=require('../lib/finnegans-diagnostics.cjs');
 const {sharedConfig,sharedToken}=require('../lib/finnegans-shared.cjs');
 const {authorize}=require('../lib/workspace-auth.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
 const {readCompanyWorkspace}=require('../lib/company-workspace.cjs');
+const {fetchCompanyCatalog,companyCurrencyMetadata}=require('../lib/finnegans-companies.cjs');
 const companyName=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
 
 module.exports=async function handler(req,res){
@@ -75,6 +76,14 @@ module.exports=async function handler(req,res){
           banks:sum(normalized.rows.filter(row=>row.kind==='bank'))};
       }
       normalized.warnings=[];
+      if(body.source==='PRV'&&normalized.rows.some(row=>row.c==='CLP'&&!row.principalCurrency)){
+        try{
+          const catalog=companyCurrencyMetadata(await fetchCompanyCatalog(token,4000),new Set([company.code]));
+          const rawCurrency=catalog.get(company.code)?.principalCurrency;
+          const principalCurrency=rawCurrency?currencyCode(rawCurrency):null;
+          if(principalCurrency)for(const row of normalized.rows)row.principalCurrency ||=principalCurrency;
+        }catch{/* Principal amounts remain usable while the catalog is unavailable. */}
+      }
     }
     if(Buffer.byteLength(JSON.stringify({...normalized,diagnostics}))>4*1024*1024)return fail(413,'El reporte es demasiado grande. Acotá los filtros.');
     return res.status(200).json({...normalized,source:body.source,date:body.filters.fecha,diagnostics});

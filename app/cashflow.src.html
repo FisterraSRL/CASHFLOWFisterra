@@ -344,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.62">v1.0.62</span>
+    <span class="app-version" aria-label="Versión 1.0.63">v1.0.63</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -621,7 +621,7 @@ function singleProjection(){
 }
 function reportingCurrency(value){
   const code=String(value||'').trim().toUpperCase();
-  return ({PES:'ARS',DOL:'USD'})[code]||code;
+  return ({PES:'ARS',DOL:'USD',CL:'CLP'})[code]||code;
 }
 function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=reportToday()){
   for(const result of results){
@@ -1158,7 +1158,13 @@ function idxHTML(I){
    <div class="bflds">${inp('bV','Ventas últimos 12 meses ($)',B.v)}${inp('bC','Compras últimos 12 meses ($)',B.c)}${inp('bA','Activo total ($)',B.a)}${inp('bP','Pasivo total ($)',B.p)}</div>
    <p class="note">Cuando la app se conecte al datawarehouse de Finnegans, estos valores saldrán de la facturación y de la contabilidad.</p></details></div>`}
 function renderRes(){
-  const F=buildFlow(),mv=flowMovs(),ref=S.ref,d30=addD(ref,30);
+  const mv=flowMovs(),missing=missingFx(mv);
+  if(missing.length){
+    $('#v-res').innerHTML=`<div class="card" role="status"><h2>Resumen en pesos argentinos</h2><p>Faltan cotizaciones a ARS para ${esc(missing.join(', '))}. Podés consultar la proyección en moneda principal en Flujo de fondos.</p><button class="btn" type="button" id="summaryOpenFlow">Ir a Flujo de fondos</button></div>`;
+    $('#summaryOpenFlow').onclick=()=>setTab('flu');
+    return;
+  }
+  const F=buildFlow(mv),ref=S.ref,d30=addD(ref,30);
   const nx=mv.filter(r=>r.f>=ref&&r.f<=d30);
   const cob30=nx.filter(r=>isIn(r.cat)).reduce((a,r)=>a+ars(r),0), pag30=nx.filter(r=>!isIn(r.cat)).reduce((a,r)=>a+ars(r),0);
   const atrIn=F.M.ATR.in, atrOut=F.M.ATR.out;
@@ -1982,7 +1988,8 @@ async function obtainReport(k){
     }
     if(!data||data.source!==k||data.date!==filters.fecha||!Array.isArray(data.rows))throw new Error('Respuesta de reporte no válida. Se conservaron los datos anteriores.');
     if(!data.rows.length){S.data[k].lastCheck={status:'empty',at:data.date,checkedAt:new Date().toISOString()};save();state.message='La consulta no devolvió registros. Se conservaron los datos actuales; usá Quitar si querés vaciar esta fuente.';return {status:'empty'}}
-    const withoutRate=missingFx(data.rows);
+    const rowsRequiringArs=k==='PRV'&&AUTH.mode==='users'?data.rows.filter(row=>!Number.isFinite(row.principalAmount)):data.rows;
+    const withoutRate=missingFx(rowsRequiringArs);
     if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     const warnings=Array.isArray(data.warnings)?data.warnings:[];
     const extra=k==='EJC'||k==='EJP'?{applications:Array.isArray(data.applications)?data.applications:[],summary:data.summary||null,period:data.period||null}:{};
@@ -2090,9 +2097,11 @@ async function loadFinnegansFx(){
 function renderDat(){
   const v=$('#v-dat');
   v.innerHTML=workspaceSection()+sourceHealthSection()+pendingDatesSection()+apiSection()+finnegansFxSection()+batchSection()+`<div class="srcs">${Object.entries(SRC).map(([k,s])=>{const d=S.data[k],n=d.rows.length,ej=d.rows.some(r=>r.ej);
-    const tot=['PPTO','EJC','EJP'].includes(k)?null:d.rows.reduce((a,r)=>a+ars(r),0);
+    const principal=k==='PRV'&&n&&d.rows.every(row=>Number.isFinite(row.principalAmount));
+    const total=principal?projectionMoney(d.rows.reduce((sum,row)=>sum+row.principalAmount,0),singleProjection().currency)
+      :['PPTO','EJC','EJP'].includes(k)?'':$M(d.rows.reduce((a,r)=>a+ars(r),0));
     return `<div class="card src"><div class="hd"><div><div class="h2">${s.n}</div><div class="st">${s.d}</div></div>${n?(ej?'<span class="chip ej">Ejemplo</span>':`<span class="chip" style="color:var(--good)">Cargado</span>`):'<span class="chip">Sin datos</span>'}</div>
-    <div class="st">${n?`${nf0.format(n)} registros${tot!=null?' · '+$M(tot):''}${d.orig?' · '+esc(d.orig):''}${d.at?' · '+fd(d.at):''}`:'Pendiente de carga'}</div>
+    <div class="st">${n?`${nf0.format(n)} registros${total?' · '+esc(total):''}${d.orig?' · '+esc(d.orig):''}${d.at?' · '+fd(d.at):''}`:'Pendiente de carga'}</div>
     ${d.filters?`<div class="note">Filtros de la carga: ${esc(Object.entries(d.filters).filter(([key,value])=>key!=='fecha'&&key!=='empresa'&&value).map(([key,value])=>((REPORT_FIELDS[k]||[]).find(([f])=>f===key)||[key,key])[1]+': '+value).join(' · ')||'sin filtros adicionales')}</div>`:''}
     ${s.bank?`<p class="note">Se consulta a la fecha de corte seleccionada arriba. El total se usa como saldo inicial solo si coincide con esa fecha y están cargadas las cotizaciones necesarias. El saldo es el informado por Finnegans; la conciliación bancaria debe verificarse por separado.</p>${n?`<div class="tblwrap"><table><thead><tr><th>Banco y cuenta</th><th>Empresa</th><th>Moneda</th><th>Saldo original</th><th>Saldo en pesos</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${esc([r.bank,r.account].filter(Boolean).join(' · ')||'Sin cuenta')}</td><td>${esc(r.company||'–')}</td><td>${esc(r.c)}</td><td>${nf2.format(r.m)}</td><td>${$f2(ars(r))}</td></tr>`).join('')}</tbody></table></div>`:''}`:s.tpl?`<div><span class="note">Columnas de la plantilla:</span><br>${s.tpl.map(c=>`<code>${c}</code>`).join('')}</div>`:`<div class="note">Usá el mismo listado exportado de Finnegans. Columnas clave: ${s.req.map(c=>`<code>${c}</code>`).join('')}</div>`}
     ${reportOptions(k)}

@@ -129,3 +129,16 @@ test('bank balances may be requested for another assigned company at the request
   assert.deepEqual(queried,[[['PARAMETER_FechaCorte',date],['PARAMETER_Empresa',other.code]]]);
   assert.deepEqual(result.body.rows.map(row=>[row.company,row.m]),[[other.name,6000]]);
 });
+test('Chilean supplier balances retain their principal currency from the company catalog',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([
+      {Codigo:own.code,Empresa:own.name,CodigoPais:'CHL',CodigoMonedaPrincipal:'CL'}
+    ]);
+    return Response.json([{Empresa:own.name,Organizacion:'Proveedor',Documento:'FV-CL',
+      FechaVto:'2026-12-22',Cuenta:'Proveedores',Moneda:'Pesos chilenos',ImporteMonTran:-90000,ImporteMonPpal:-100000}]);
+  });
+  const result=await call(reportHandler,'POST',{source:'PRV'});
+  assert.equal(result.statusCode,200);
+  assert.equal(result.body.rows[0].principalCurrency,'CLP');
+  assert.equal(result.body.rows[0].principalAmount,-100000);
+});
