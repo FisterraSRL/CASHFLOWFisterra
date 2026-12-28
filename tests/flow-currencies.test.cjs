@@ -15,7 +15,11 @@ const context=vm.createContext({reportToday:()=>today,
   ]}}
 });
 vm.runInContext(source.slice(source.indexOf('const balanceDocument='),source.indexOf('const showAmount='))
-  +source.slice(source.indexOf('function singleProjection()'),source.indexOf('const isIn=cat=>')),context);
+  +source.slice(source.indexOf('function singleProjection()'),source.indexOf('const isIn=cat=>'))
+  +chunk('function bankAccountKey(','function openingByBank(')
+  +chunk('const openingBankEntry=','function bankOpeningRows(')
+  +chunk('function bankAmountInPrincipal(','/* ---------- movimientos ---------- */')
+  +chunk('function hasManualOpening(','async function loadConsolidated('),context);
 const {singleProjection,companyQuote,consolidatedUsdAmount,usdConversion}=context;
 
 test('consolidation revalues the principal at the country rate despite alternate USD amounts',()=>{
@@ -50,6 +54,24 @@ test('a single company still uses its unconverted principal amount',()=>{
   assert.equal(projection.amount(context.S.data.CLI.rows[0]),123000);
 });
 
+test('the individual opening balance converts current-cutoff accounts to the principal currency',()=>{
+  const opening=context.singleBankOpening;
+  const original=structuredClone(context.S);
+  try{
+    Object.assign(context.S,{ref:today});
+    context.CONS={bankLookups:new Map()};
+    context.S.data.BCO={at:'2026-12-16',rows:[{m:5000,c:'CLP'}]};
+    assert.ok(Number.isNaN(opening('CLP').value));
+    assert.equal(opening('CLP').needsBank,true);
+    const key=JSON.stringify(['chile',today]);
+    context.CONS.bankLookups.set(key,{source:{at:today,rows:[
+      {m:500,c:'CLP'},{m:2,c:'USD'},{m:1628,c:'ARS'}
+    ]}});
+    assert.equal(opening('CLP').value,3500);
+    assert.equal(opening('CLP').needsBank,false);
+  }finally{Object.assign(context.S,original);delete context.S.ref}
+});
+
 test('consolidated flow converts all projected sources and adjusted opening balances',()=>{
   Object.assign(context,{
     bucket:()=> 'D',fd:date=>date,isIn:cat=>cat==='Cheques en cartera',
@@ -57,9 +79,6 @@ test('consolidated flow converts all projected sources and adjusted opening bala
     SRC:Object.fromEntries(['CLI','PRV','CHP','CHT'].map(key=>[key,{n:key}]))
   });
   Object.assign(context.S,{ref:today,incChq:false});
-  vm.runInContext(chunk('function bankAccountKey(','function openingByBank(')
-    +chunk('const openingBankEntry=','function bankOpeningRows(')
-    +chunk('function hasManualOpening(','async function loadConsolidated('),context);
   const row=(s,cat,m,extra={})=>({s,id:s+cat,cat,m,c:'CLP',f:today,...extra});
   const account=row('BCO','Banco Chile',10000,{account:'Cuenta CLP',company:'Empresa chilena',bank:'Banco Chile'});
   const adjustedKey=context.bankAccountKey(account);

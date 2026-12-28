@@ -344,7 +344,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.64">v1.0.64</span>
+    <span class="app-version" aria-label="Versión 1.0.65">v1.0.65</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -610,7 +610,7 @@ function singleProjection(){
   const currencies=new Set(docs.map(row=>reportingCurrency(row.principalCurrency)).filter(Boolean));
   const companyName=AUTH.company?.name?.trim().replace(/[^a-z0-9]/gi,'').toUpperCase();
   const catalogCurrency=companyQuote(AUTH.company?.id)?.currency;
-  const currency=currencies.size===1?[...currencies][0]:!currencies.size?catalogCurrency||(!AUTH.company||companyName==='FISTERRASRL'||!docs.length?'ARS':null):null;
+  const currency=currencies.size===1?[...currencies][0]:!currencies.size?catalogCurrency||(!AUTH.company||companyName==='FISTERRASRL'?'ARS':null):null;
   const amount=row=>{
     if(!balanceDocument(row))return ars(row);
     if(currencies.size>1)return NaN;
@@ -621,14 +621,14 @@ function singleProjection(){
 }
 function reportingCurrency(value){
   const code=String(value||'').trim().toUpperCase();
-  return ({PES:'ARS',DOL:'USD',CL:'CLP'})[code]||code;
+  return ({PES:'ARS',DOL:'USD',CL:'CLP',COL:'COP','PESOS URUGUAYOS':'UYU','NUEVO SOL PERUANO':'PEN'})[code]||code;
 }
 function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=reportToday()){
   for(const result of results){
     const company=result.companies.find(entry=>entry.id===companyId);
     if(!company)continue;
     const currency=reportingCurrency(company.principalCurrency);
-    const rateCurrency=({ARG:'ARS',AR:'ARS',CHL:'CLP',CL:'CLP',COL:'COP',CO:'COP',MEX:'MXN',MX:'MXN',USA:'USD',US:'USD'})[String(result.countryCode||'').toUpperCase()]||currency;
+    const rateCurrency=({ARG:'ARS',AR:'ARS',CHL:'CLP',CL:'CLP',COL:'COP',CO:'COP',MEX:'MXN',MX:'MXN',URY:'UYU',UY:'UYU',PER:'PEN',PE:'PEN',USA:'USD',US:'USD'})[String(result.countryCode||'').toUpperCase()]||currency;
     const rates=new Set((result.date===today?result.quotes||[]:[]).map(quote=>quote.rate??quote.sell).filter(rate=>Number.isFinite(rate)&&rate>0));
     return {currency,rateCurrency,rate:rates.size===1?[...rates][0]:null};
   }
@@ -675,6 +675,40 @@ const openingBalance=()=>bankBalance()?.value??(S.saldoFecha===S.ref?S.saldo:0);
 const openingBankEntry=(row,value)=>({name:row.bank||row.account||'Banco sin identificar',value});
 function bankOpeningRows(entries,periodCount){
   return openingByBank(entries).map(({name,value})=>`<tr class="subrow" data-opening-bank><td>${esc(name)}</td><td>${tM(value)}</td><td colspan="${periodCount}"></td></tr>`).join('');
+}
+function bankAmountInPrincipal(row,currency,companyFx,rates){
+  const original=row.localCurrencyLabel?companyFx?.rateCurrency:reportingCurrency(row.c);
+  if(row.m===0)return 0;
+  if(!currency||!original)return NaN;
+  if(original===currency)return row.m;
+  const from=rates.get(original),to=rates.get(currency);
+  return from>0&&to>0?row.m/from*to:NaN;
+}
+function singleBankOpening(currency){
+  const company=AUTH.company,cutoff=S.ref;
+  const saved=bankAccounts(S,cutoff);
+  if(!company)return {value:openingBalance(),banks:(bankBalance()?.rows||[]).map(row=>openingBankEntry(row,ars(row)))};
+  const key=JSON.stringify([company.id,cutoff]),lookup=CONS.bankLookups.get(key);
+  const state=lookup?.source?{...S,data:{...S.data,BCO:lookup.source}}:S;
+  const rows=saved.length?saved:bankAccounts(state,cutoff);
+  const rates=new Map([['USD',1]]),results=FINNEGANS_FX.data?.results||[];
+  const conflicts=new Set();
+  for(const {companies} of results){
+    for(const entry of companies){
+      const quote=companyQuote(entry.id,results);
+      if(!quote?.rate||quote.rateCurrency==='USD')continue;
+      const previous=rates.get(quote.rateCurrency);
+      if(previous&&previous!==quote.rate)conflicts.add(quote.rateCurrency);
+      rates.set(quote.rateCurrency,quote.rate);
+    }
+  }
+  for(const code of conflicts)rates.delete(code);
+  const companyFx=companyQuote(company.id);
+  const banks=rows.map(row=>openingBankEntry(row,bankAmountInPrincipal(row,currency,companyFx,rates)));
+  const manual=!banks.length&&lookup?.error&&hasManualOpening(S,cutoff);
+  if(manual)banks.push({name:'Saldo manual en ARS',value:bankAmountInPrincipal({c:'ARS',m:S.saldo},currency,companyFx,rates)});
+  return {value:banks.length?banks.reduce((sum,bank)=>sum+bank.value,0):NaN,banks,key,lookup,
+    needsBank:!rows.length,needsQuote:!currency||banks.some(bank=>!Number.isFinite(bank.value))};
 }
 
 /* ---------- movimientos ---------- */
@@ -1261,8 +1295,11 @@ function renderFlu(){
   const consolidated=consolidatedIds();if(consolidated.length>1){renderConsolidatedFlu(consolidated);return}
   const sx=($('#v-flu .tblwrap')||{}).scrollLeft||0;
   const {amount,currency,include}=singleProjection();
+  const bank=singleBankOpening(currency),cutoff=S.ref;
+  const bankStatus=bank.needsBank?(bank.lookup?.error||'Consultando saldos bancarios al '+fd(cutoff)+'…'):'';
+  const quoteControl=consolidatedQuoteControl([bank]);
   const movements=allMovs(amount).filter(r=>include(r)&&(S.incChq||!chpPend(r)));
-  const F=buildFlow(movements,amount,currency==='ARS'?openingBalance():NaN),v=$('#v-flu'),T=orgTree(movements,amount);S.exp=S.exp||{};S.more=S.more||{};S.expO=S.expO||{};
+  const F=buildFlow(movements,amount,bank.value),v=$('#v-flu'),T=orgTree(movements,amount);S.exp=S.exp||{};S.more=S.more||{};S.expO=S.expO||{};
   const missingComprobante=allMovs().some(r=>(r.s==='CLI'||r.s==='PRV')&&!r.comprobante);
   const available=new Set(movements.map(r=>r.id));for(const id of FLOW_SELECTED)if(!available.has(id))FLOW_SELECTED.delete(id);
   const selectedRows=()=>movements.filter(r=>FLOW_SELECTED.has(r.id));
@@ -1299,15 +1336,17 @@ function renderFlu(){
     if(show.length<match.length)h+=`<tr class="org tools"><td><button class="lnk" data-more="${ci}">Mostrar ${match.length-show.length} más</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
     return h};
   const bodyIn=catsIn.map(catBlock).join(''),bodyOut=catsOut.map(catBlock).join('');
-  v.innerHTML=consolidatedPicker()+`<div class="toolbar"><div><div class="h2">Flujo de fondos proyectado</div><div class="note">Clientes y Proveedores en ${projectionUnit(currency)} (importe principal) · tocá un importe para ver los comprobantes</div></div>
+  v.innerHTML=consolidatedPicker()+`<div class="toolbar"><div><div class="h2">Flujo de fondos proyectado</div><div class="note">Saldo inicial, Clientes y Proveedores en ${esc(projectionUnit(currency))} · tocá un importe para ver los comprobantes</div></div>
    <div class="ftools"><div class="fld"><label>Vista</label><div class="seg" id="fV"><button data-v="res" aria-pressed="${view==='res'}">Resumida</button><button data-v="org" aria-pressed="${view==='org'}">Por organización</button></div></div>
    <div class="fld"><label for="fQ">Buscar organización</label><input id="fQ" type="search" value="${esc(S.fq||'')}" placeholder="Cliente, proveedor, banco" style="width:220px"></div>
    </div></div>
+  ${bankStatus?`<p class="note" role="status">${esc(bankStatus)} ${bank.lookup?.error?'<button class="btn" type="button" id="retrySingleBank">Reintentar saldos</button>':''}</p>`:''}
+  ${bank.needsQuote?`<div class="note">Para expresar los saldos de otras monedas en la moneda principal se requieren cotizaciones de Finnegans. ${quoteControl}</div>`:''}
   ${movements.some(row=>!Number.isFinite(amount(row)))?'<p class="note" role="status">Hay documentos sin importe principal comparable. Actualizá Clientes y Proveedores.</p>':''}
   ${missingComprobante?'<p class="note" role="status">Algunas cargas anteriores no incluyen el campo Comprobante. Actualizá Clientes y Proveedores en Datos y fuentes para mostrarlo.</p>':''}
   <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Usá Excluir seleccionados para retirarlos de la proyección.</span></div>
   <div class="tblwrap"><table><thead><tr><th>Concepto</th>${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
-  ${currency==='ARS'?line('Saldo inicial',c=>F.M[c].ini,'tot',null)+bankOpeningRows((bankBalance()?.rows||[]).map(row=>openingBankEntry(row,ars(row))),F.cols.length):''}
+  ${line('Saldo inicial',c=>F.M[c].ini,'tot',null)+bankOpeningRows(bank.banks,F.cols.length)}
   ${line('Ingresos',c=>F.M[c].in,'sec',sumIn)}${bodyIn}
   ${line('Egresos',c=>F.M[c].out,'sec',sumOut)}${bodyOut}
   ${line('Flujo neto',c=>F.M[c].in+F.M[c].out,'tot',sumIn+sumOut)}
@@ -1315,6 +1354,10 @@ function renderFlu(){
   </tbody></table></div>
   <p class="note">Desplegá una fila con ▸ para ver qué clientes, proveedores o bancos la componen, y cada organización para ver sus documentos. El número de cada comprobante o cheque aparece junto a su tilde de selección. Solo los documentos con AsientoItemID de Finnegans permiten cambiar la fecha; los demás muestran una fecha de solo lectura. Los documentos siguen sumando aunque estén desmarcados. “Atrasado” reúne lo vencido antes del ${fd(S.ref)}; “Posterior”, lo que vence después del horizonte.${S.incChq?'':' Los cheques emitidos vencidos sin conciliar no se incluyen.'}</p>`;
   bindConsolidatedPicker();
+  if(bank.needsQuote)bindConsolidatedQuotes(v);
+  if(bank.needsBank&&!bank.lookup)loadConsolidatedBanks(AUTH.company,cutoff);
+  const retry=v.querySelector('#retrySingleBank');
+  if(retry)retry.onclick=()=>{CONS.bankLookups.delete(bank.key);renderFlu()};
   const tw=v.querySelector('.tblwrap');if(tw)tw.scrollLeft=sx;
   v.querySelectorAll('td.clk[data-cat]').forEach(td=>{const go=()=>{const o=F.rows[td.dataset.cat][td.dataset.c];openDrawer(td.dataset.cat+' · '+hdr(td.dataset.c),o.items,'',{amount,currency})};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=orgRows[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·',{amount,currency})};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});

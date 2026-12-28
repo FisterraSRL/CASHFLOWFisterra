@@ -26,8 +26,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       let raw='';for await(const part of req)raw+=part;
       const query=JSON.parse(raw);
       assert.equal(query.source,'BCO');
-      assert.equal(query.companyId,second.id);
       assert.equal(query.fecha,new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date()));
+      if(query.companyId===company.id)return json(200,{source:'BCO',date:query.fecha,rows:[]});
+      assert.equal(query.companyId,second.id);
       bankRequests++;
       return json(200,{source:'BCO',date:query.fecha,rows:[{account:'Cuenta CLP',bank:'Banco Chile',c:'CLP',m:2000}]});
     }
