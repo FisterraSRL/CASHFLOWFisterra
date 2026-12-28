@@ -405,7 +405,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.63">v1.0.63</span>
+    <span class="app-version" aria-label="Versión 1.0.64">v1.0.64</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -436,7 +436,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
   <div class="fld"><label for="pHor">Horizonte</label>
     <select id="pHor"><option value="30">30 días</option><option value="90">90 días</option><option value="180">6 meses</option><option value="365">12 meses</option></select></div>
   <div class="fld"><label for="pAmounts">Importes detallados</label>
-    <select id="pAmounts"><option value="ARS">Pesos con centavos</option><option value="ARS0">Pesos sin decimales</option><option value="K">Miles</option><option value="M">Millones</option></select></div>
+    <select id="pAmounts"><option value="ARS">Importe con decimales</option><option value="ARS0">Importe sin decimales</option><option value="K">Miles</option><option value="M">Millones</option></select></div>
   <div class="fld"><label>Agrupar por</label>
     <div class="seg" id="pGran"><button data-g="D">Día</button><button data-g="S">Semana</button><button data-g="M">Mes</button><button data-g="A">Año</button></div></div>
   <label class="chk"><input type="checkbox" id="pChq"> Incluir cheques emitidos vencidos sin conciliar</label>
@@ -477,7 +477,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.63</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.64</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -525,7 +525,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <li><strong>Saldo bancos al corte:</strong> suma de las cuentas obtenidas por API cuando la fecha coincide con el corte y existen las cotizaciones necesarias. Si no hay saldo API válido, se puede cargar uno manual.</li>
 <li><strong>TC USD:</strong> equivalencia de un dólar en pesos argentinos que usa la proyección. La consulta de cotizaciones de Finnegans se muestra como referencia en <strong>Datos y fuentes</strong>.</li>
 <li><strong>Horizonte:</strong> 30 días, 90 días, 6 meses o 12 meses.</li>
-<li>En <strong>Importes detallados</strong>, elegí pesos con centavos, pesos sin decimales, <strong>Miles</strong> o <strong>Millones</strong>. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.</li>
+<li>En <strong>Importes detallados</strong>, elegí <strong>Importe con decimales</strong>, <strong>Importe sin decimales</strong>, <strong>Miles</strong> o <strong>Millones</strong>. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.</li>
 <li><strong>Agrupar por:</strong> día, semana, mes o año para el flujo.</li>
 <li><strong>Cheques emitidos vencidos sin conciliar:</strong> se incluyen solo si marcás la opción correspondiente.</li>
 </ul>

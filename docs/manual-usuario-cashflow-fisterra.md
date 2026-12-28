@@ -58,7 +58,7 @@ Cada usuario debe tener su propia cuenta. La contraseña inicial se comunica por
 - **Saldo bancos al corte:** suma de las cuentas obtenidas por API cuando la fecha coincide con el corte y existen las cotizaciones necesarias. Si no hay saldo API válido, se puede cargar uno manual.
 - **TC USD:** equivalencia de un dólar en pesos argentinos que usa la proyección. La consulta de cotizaciones de Finnegans se muestra como referencia en **Datos y fuentes**.
 - **Horizonte:** 30 días, 90 días, 6 meses o 12 meses.
-- En **Importes detallados**, elegí pesos con centavos, pesos sin decimales, **Miles** o **Millones**. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.
+- En **Importes detallados**, elegí **Importe con decimales**, **Importe sin decimales**, **Miles** o **Millones**. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.
 - **Agrupar por:** día, semana, mes o año para el flujo.
 - **Cheques emitidos vencidos sin conciliar:** se incluyen solo si marcás la opción correspondiente.
 
