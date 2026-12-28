@@ -158,6 +158,15 @@ th,td{padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap;te
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--panel2);position:sticky;top:0}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1;min-width:190px;border-right:1px solid var(--line)}
 th:first-child{background:var(--panel2);z-index:2}
+.flow-grid th:first-child,.flow-grid td:first-child{width:var(--flow-concept-width,clamp(250px,37vw,420px));min-width:var(--flow-concept-width,clamp(250px,37vw,420px));max-width:var(--flow-concept-width,clamp(250px,37vw,420px));overflow:hidden;text-overflow:ellipsis}
+.flow-grid th:first-child{padding-right:24px}
+.flow-grid .ol span{max-width:none}
+.flow-grid .doc .dw{flex-wrap:wrap}
+.flow-grid .doc .dd2{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;white-space:normal}
+.flow-grid .flow-heading{margin-left:0}
+.flow-column-resize{position:absolute;inset:0 0 0 auto;width:16px;display:grid;place-items:center;cursor:col-resize;touch-action:none;user-select:none}
+.flow-column-resize::after{content:"";width:4px;height:55%;border-inline:1px solid var(--muted)}
+.flow-column-resize:hover,.flow-column-resize:active,.flow-column-resize:focus-visible{background:var(--accent-soft);outline-offset:-2px}
 .date-change-tabs{margin-bottom:10px}
 .date-change-tabs button[aria-selected="true"]{background:var(--fs-gradient-navy-solid);color:var(--accent-ink)}
 .date-change-tabs button:focus-visible{outline-offset:-3px}
@@ -344,7 +353,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.65">v1.0.65</span>
+    <span class="app-version" aria-label="Versión 1.0.66">v1.0.66</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -674,7 +683,7 @@ function bankBalance(){
 const openingBalance=()=>bankBalance()?.value??(S.saldoFecha===S.ref?S.saldo:0);
 const openingBankEntry=(row,value)=>({name:row.bank||row.account||'Banco sin identificar',value});
 function bankOpeningRows(entries,periodCount){
-  return openingByBank(entries).map(({name,value})=>`<tr class="subrow" data-opening-bank><td>${esc(name)}</td><td>${tM(value)}</td><td colspan="${periodCount}"></td></tr>`).join('');
+  return openingByBank(entries).map(({name,value})=>`<tr class="subrow" data-opening-bank><td title="${esc(name)}">${esc(name)}</td><td>${tM(value)}</td><td colspan="${periodCount}"></td></tr>`).join('');
 }
 function bankAmountInPrincipal(row,currency,companyFx,rates){
   const original=row.localCurrencyLabel?companyFx?.rateCurrency:reportingCurrency(row.c);
@@ -892,8 +901,62 @@ async function loadConsolidatedBanks(company,cutoff){
     if(CONS.bankLookups.get(key)===result&&S.ref===cutoff&&S.tab==='flu')renderTab();
   }
 }
+const FLOW_COLLAPSED=new Set();
+const FLOW_WIDTH_KEY='cashflow.flowConceptWidth';
+const FLOW_WIDTH_MIN=220,FLOW_WIDTH_MAX=900;
+let flowConceptWidth=0;
+try{flowConceptWidth=Number(localStorage.getItem(FLOW_WIDTH_KEY))||0}catch{}
+function flowConceptHeader(){
+  return '<th scope="col">Concepto<span class="flow-column-resize" role="separator" aria-label="Ajustar ancho de Concepto" aria-orientation="vertical" tabindex="0" title="Arrastrá para ajustar el ancho de Concepto"></span></th>';
+}
+function flowHeading(id,label){
+  const open=!FLOW_COLLAPSED.has(id);
+  return `<button type="button" class="tg flow-heading" data-flow-toggle="${id}" aria-controls="flow-detail-${id}" aria-expanded="${open}" aria-label="${label}">${open?'▾':'▸'}</button><span>${label}</span>`;
+}
+function flowDetail(id,rows){
+  return `</tbody><tbody id="flow-detail-${id}"${FLOW_COLLAPSED.has(id)?' hidden':''}>${rows}</tbody><tbody>`;
+}
+function bindFlowGrid(view,scrollLeft){
+  const grid=view.querySelector('.flow-grid'),handle=grid.querySelector('.flow-column-resize');
+  const width=()=>Math.round(handle.parentElement.getBoundingClientRect().width);
+  const setWidth=value=>{
+    flowConceptWidth=Math.max(FLOW_WIDTH_MIN,Math.min(FLOW_WIDTH_MAX,value));
+    grid.style.setProperty('--flow-concept-width',flowConceptWidth+'px');
+    handle.setAttribute('aria-valuenow',flowConceptWidth);
+  };
+  const saveWidth=()=>{try{localStorage.setItem(FLOW_WIDTH_KEY,flowConceptWidth)}catch{}};
+  handle.setAttribute('aria-valuemin',FLOW_WIDTH_MIN);
+  handle.setAttribute('aria-valuemax',FLOW_WIDTH_MAX);
+  if(flowConceptWidth)setWidth(flowConceptWidth);
+  else handle.setAttribute('aria-valuenow',width());
+  grid.parentElement.scrollLeft=scrollLeft;
+  let drag;
+  handle.onpointerdown=event=>{
+    if(event.button!==0||drag)return;
+    event.preventDefault();
+    handle.focus({preventScroll:true});
+    handle.setPointerCapture(event.pointerId);
+    drag={id:event.pointerId,x:event.clientX,width:width()};
+  };
+  handle.onpointermove=event=>{if(drag?.id===event.pointerId)setWidth(drag.width+event.clientX-drag.x)};
+  handle.onlostpointercapture=event=>{if(drag?.id===event.pointerId){drag=null;if(flowConceptWidth)saveWidth()}};
+  handle.onkeydown=event=>{
+    const sizes={ArrowLeft:width()-16,ArrowRight:width()+16,Home:FLOW_WIDTH_MIN,End:FLOW_WIDTH_MAX};
+    if(!Object.hasOwn(sizes,event.key))return;
+    event.preventDefault();
+    setWidth(sizes[event.key]);saveWidth();
+  };
+  grid.querySelectorAll('[data-flow-toggle]').forEach(button=>button.onclick=()=>{
+    const id=button.dataset.flowToggle,open=FLOW_COLLAPSED.has(id);
+    if(open)FLOW_COLLAPSED.delete(id);else FLOW_COLLAPSED.add(id);
+    grid.querySelector('#flow-detail-'+id).hidden=!open;
+    button.setAttribute('aria-expanded',open);
+    button.textContent=open?'▾':'▸';
+  });
+}
 function renderConsolidatedFlu(ids){
   const v=$('#v-flu'),key=ids.join('|');
+  const scrollLeft=v.querySelector('.tblwrap')?.scrollLeft||0;
   if(CONS.key!==key){CONS.key=key;CONS.workspaces=null;CONS.error='';loadConsolidated(ids,key)}
   const picker=consolidatedPicker();
   if(CONS.busy||!CONS.workspaces){v.innerHTML=picker+`<div class="card" role="status">${esc(CONS.error||'Cargando los datos de las empresas seleccionadas…')}</div>`;bindConsolidatedPicker();return}
@@ -927,26 +990,35 @@ function renderConsolidatedFlu(ids){
     const index=drilldowns.push({value,title,items})-1;
     return `<span style="white-space:nowrap">${tM(value)} <button type="button" class="lnk" data-usd-audit="${index}" aria-label="Ver cálculo en USD · ${esc(title)}">ⓘ</button></span>`;
   };
-  const line=(label,values,details,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0),totalDetails=()=>details(null),force=false)=>
-    `<tr class="${cls}"><td>${esc(label)}</td>${cols.map(c=>`<td>${auditValue(values(c),label+' · '+head(c),()=>details(c),force)}</td>`).join('')}<td>${auditValue(totalValue,label+' · Total',totalDetails,force)}</td></tr>`;
-  const bankRows=bankEntries.map(bank=>`<tr class="subrow" data-opening-bank><td>${esc([bank.company,bank.name,bank.account].filter(Boolean).join(' · '))}</td><td>${auditValue(bank.value,bank.company+' · '+(bank.account||bank.name),()=>[bank],true)}</td><td colspan="${cols.length}"></td></tr>`).join('');
+  const line=(label,values,details,cls='',totalValue=cols.reduce((net,c)=>net+values(c),0),totalDetails=()=>details(null),force=false,section='')=>
+    `<tr class="${cls}"><td title="${esc(label)}">${section?flowHeading(section,label):esc(label)}</td>${cols.map(c=>`<td>${auditValue(values(c),label+' · '+head(c),()=>details(c),force)}</td>`).join('')}<td>${auditValue(totalValue,label+' · Total',totalDetails,force)}</td></tr>`;
+  const bankRows=bankEntries.map(bank=>{
+    const name=esc([bank.company,bank.name,bank.account].filter(Boolean).join(' · '));
+    return `<tr class="subrow" data-opening-bank><td title="${name}">${name}</td><td>${auditValue(bank.value,bank.company+' · '+(bank.account||bank.name),()=>[bank],true)}</td><td colspan="${cols.length}"></td></tr>`;
+  }).join('');
+  const consolidatedDetails=income=>{
+    const field=income?'in':'out',categories=income?CATS_IN:CATS_OUT;
+    const byCompany=list.map(x=>line(x.company.name,c=>x.cells[c][field],c=>detailRows(c,r=>r.company===x.company.name&&isIn(r.cat)===income),'subrow')).join('');
+    const byCategory=categories.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat)))
+      .map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('');
+    return byCompany+byCategory;
+  };
   const first=cols[0],last=cols.at(-1);
   const units=AMOUNT_UNIT==='K'||AMOUNT_UNIT==='M'?' · '+projectionUnit('USD'):'';
   v.innerHTML=picker+`<div class="consolidated-view"><div class="toolbar"><div><div class="h2">Flujo de fondos consolidado</div><div class="note">${list.length} empresas · USD${units} · fecha de corte ${fd(S.ref)}</div></div>${quoteControl}</div>
   ${bankStatus}
   ${warnings.length?`<details class="card"><summary>Revisar datos (${warnings.length})</summary><ul>${warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:''}
-  <div class="tblwrap"><table><thead><tr><th>Concepto</th>${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
-  ${line('Saldo inicial',c=>sum(c,'opening'),c=>through(c,false),'tot',sum(first,'opening'),()=>openingEntries,true)}
-  ${bankRows}
-  ${line('Ingresos',c=>total[c].in,c=>detailRows(c,r=>isIn(r.cat)),'sec')}
-  ${list.map(x=>line(x.company.name,c=>x.cells[c].in,c=>detailRows(c,r=>r.company===x.company.name&&isIn(r.cat)),'subrow')).join('')}
-  ${CATS_IN.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('')}
-  ${line('Egresos',c=>total[c].out,c=>detailRows(c,r=>!isIn(r.cat)),'sec')}
-  ${list.map(x=>line(x.company.name,c=>x.cells[c].out,c=>detailRows(c,r=>r.company===x.company.name&&!isIn(r.cat)),'subrow')).join('')}
-  ${CATS_OUT.filter(cat=>cols.some(c=>Object.hasOwn(total[c].cats,cat))).map(cat=>line(cat,c=>total[c].cats[cat]??0,c=>detailRows(c,r=>r.cat===cat),'subrow')).join('')}
+  <div class="tblwrap"><table class="flow-grid"><thead><tr>${flowConceptHeader()}${cols.map(c=>`<th>${head(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  ${line('Saldo inicial',c=>sum(c,'opening'),c=>through(c,false),'tot',sum(first,'opening'),()=>openingEntries,true,'opening')}
+  ${flowDetail('opening',bankRows)}
+  ${line('Ingresos',c=>total[c].in,c=>detailRows(c,r=>isIn(r.cat)),'sec',undefined,undefined,false,'income')}
+  ${flowDetail('income',consolidatedDetails(true))}
+  ${line('Egresos',c=>total[c].out,c=>detailRows(c,r=>!isIn(r.cat)),'sec',undefined,undefined,false,'expenses')}
+  ${flowDetail('expenses',consolidatedDetails(false))}
   ${line('Flujo neto',c=>total[c].in+total[c].out,c=>detailRows(c,()=>true),'tot')}
   ${line('Saldo final',c=>sum(c,'closing'),c=>through(c,true),'tot',sum(last,'closing'),()=>through(last,true),true)}
   </tbody></table></div><p class="note">Para modificar un vencimiento o una exclusión, abrí la empresa del documento en el selector superior.</p><div id="usdAuditTooltip" class="usd-tooltip" role="tooltip" popover="auto"></div></div>`;
+  bindFlowGrid(v,scrollLeft);
   bindConsolidatedPicker();
   bindConsolidatedQuotes(v);
   bindUsdAuditTooltip(v,drilldowns);
@@ -1345,10 +1417,11 @@ function renderFlu(){
   ${movements.some(row=>!Number.isFinite(amount(row)))?'<p class="note" role="status">Hay documentos sin importe principal comparable. Actualizá Clientes y Proveedores.</p>':''}
   ${missingComprobante?'<p class="note" role="status">Algunas cargas anteriores no incluyen el campo Comprobante. Actualizá Clientes y Proveedores en Datos y fuentes para mostrarlo.</p>':''}
   <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Usá Excluir seleccionados para retirarlos de la proyección.</span></div>
-  <div class="tblwrap"><table><thead><tr><th>Concepto</th>${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
-  ${line('Saldo inicial',c=>F.M[c].ini,'tot',null)+bankOpeningRows(bank.banks,F.cols.length)}
-  ${line('Ingresos',c=>F.M[c].in,'sec',sumIn)}${bodyIn}
-  ${line('Egresos',c=>F.M[c].out,'sec',sumOut)}${bodyOut}
+  <div class="tblwrap"><table class="flow-grid"><thead><tr>${flowConceptHeader()}${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  ${line(flowHeading('opening','Saldo inicial'),c=>F.M[c].ini,'tot',null)}
+  ${flowDetail('opening',bankOpeningRows(bank.banks,F.cols.length))}
+  ${line(flowHeading('income','Ingresos'),c=>F.M[c].in,'sec',sumIn)}${flowDetail('income',bodyIn)}
+  ${line(flowHeading('expenses','Egresos'),c=>F.M[c].out,'sec',sumOut)}${flowDetail('expenses',bodyOut)}
   ${line('Flujo neto',c=>F.M[c].in+F.M[c].out,'tot',sumIn+sumOut)}
   ${currency==='ARS'?line('Saldo final',c=>F.sal[c],'saldo',null):''}
   </tbody></table></div>
@@ -1358,7 +1431,7 @@ function renderFlu(){
   if(bank.needsBank&&!bank.lookup)loadConsolidatedBanks(AUTH.company,cutoff);
   const retry=v.querySelector('#retrySingleBank');
   if(retry)retry.onclick=()=>{CONS.bankLookups.delete(bank.key);renderFlu()};
-  const tw=v.querySelector('.tblwrap');if(tw)tw.scrollLeft=sx;
+  bindFlowGrid(v,sx);
   v.querySelectorAll('td.clk[data-cat]').forEach(td=>{const go=()=>{const o=F.rows[td.dataset.cat][td.dataset.c];openDrawer(td.dataset.cat+' · '+hdr(td.dataset.c),o.items,'',{amount,currency})};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=orgRows[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·',{amount,currency})};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const {cat:c}=categoryRows[+b.dataset.tg];S.exp[c]=b.getAttribute('aria-expanded')!=='true';saveView();renderFlu()});
