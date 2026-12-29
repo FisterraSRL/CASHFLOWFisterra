@@ -105,12 +105,16 @@ module.exports=async function handler(req,res){
           banks:sum(normalized.rows.filter(row=>row.kind==='bank'))};
       }
       normalized.warnings=[];
-      if(body.source==='PRV'&&normalized.rows.some(row=>row.c==='CLP'&&!row.principalCurrency)){
+      const needsBankCurrency=bankCompany&&normalized.rows.some(row=>row.balanceInPrincipal&&!row.c);
+      if(needsBankCurrency||body.source==='PRV'&&normalized.rows.some(row=>row.c==='CLP'&&!row.principalCurrency)){
         try{
           const catalog=companyCurrencyMetadata(await fetchCompanyCatalog(token,4000),new Set([company.code]));
           const rawCurrency=catalog.get(company.code)?.principalCurrency;
           const principalCurrency=rawCurrency?currencyCode(rawCurrency):null;
-          if(principalCurrency)for(const row of normalized.rows)row.principalCurrency ||=principalCurrency;
+          if(principalCurrency)for(const row of normalized.rows){
+            if(needsBankCurrency){if(row.balanceInPrincipal&&!row.c)row.c=principalCurrency}
+            else row.principalCurrency ||=principalCurrency;
+          }
         }catch{/* Principal amounts remain usable while the catalog is unavailable. */}
       }
     }

@@ -182,3 +182,16 @@ test('the bank fallback without a company parameter only returns the assigned co
   assert.deepEqual(result.body.rows.map(row=>[row.company,row.m]),[[own.name,0]]);
   assert.equal(JSON.stringify(result.body).includes('Foreign account'),false);
 });
+test('the bank report resolves its principal balance currency independently from the account currency',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([
+      {Codigo:own.code,Empresa:own.name,Activo:true,CodigoPais:'CHL',CodigoMonedaPrincipal:'CL'}
+    ]);
+    return Response.json([{Empresa:own.name,Cuenta:'Banco USD',MONEDACODIGO:'USD',
+      SALDOMONPRINCIPAL:16868952,SALDOMONSECUNDARIA:-52390.01}]);
+  });
+  const result=await call(reportHandler,'POST',{source:'BCO',fecha:'2026-12-28'});
+  assert.equal(result.statusCode,200);
+  const [row]=result.body.rows;
+  assert.deepEqual([row.c,row.m,row.accountCurrency,row.secondaryAmount],['CLP',16868952,'USD',-52390.01]);
+});

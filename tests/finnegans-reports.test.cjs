@@ -53,6 +53,20 @@ test('real bank report fields derive pesos from account name and use CuentaID as
  const out=normalizeReport('BCO',[{EMPRESA:'FISTERRA SRL',CUENTAID:435,CUENTA:'Banco Frances Cta Cte $',BANCO:'BBVA BANCO FRANCES S.A.',SALDOCUENTA:62262832.18},{EMPRESA:'FISTERRA SRL',CUENTAID:22,CUENTA:'Banco Patagonia Cta Cte $',BANCO:'BANCO PATAGONIA S.A.',SALDOCUENTA:48610169.63}],'2026-11-13');
  assert.deepEqual(out.rows.map(r=>[r.accountId,r.c,r.m]),[['435','ARS',62262832.18],['22','ARS',48610169.63]]);
 });
+test('new bank fields preserve principal and secondary balances without treating them as account currency',()=>{
+ const account={EMPRESA:'FISTERRA CHILE S.P.A.',CUENTAID:1317,CUENTA:'Banco Chile CLP',BANCO:'BANCO DE CHILE ',
+   MONEDAID:16,MONEDACODIGO:'CLP',MONEDANOMBRE:'Pesos Chilenos',SALDOMONSECUNDARIA:-52390.01,SALDOMONPRINCIPAL:16868952};
+ const bankCompany={name:account.EMPRESA,code:'CHILE',currency:'CLP'};
+ const [row,dollars,native]=normalizeReport('BCO',[account,
+   {...account,CUENTAID:1318,CUENTA:'Cuenta USD',MONEDACODIGO:'USD',SALDOMONPRINCIPAL:900000},
+   {...account,CUENTAID:1319,CUENTA:'Otra cuenta USD',MONEDACODIGO:'USD',SaldoMonedaCuenta:1000}
+ ],'2026-12-28',{bankCompany}).rows;
+ assert.deepEqual([row.c,row.m,row.accountCurrency,row.principalAmount,row.secondaryAmount,row.balanceInPrincipal],
+   ['CLP',16868952,'CLP',16868952,-52390.01,true]);
+ assert.deepEqual([dollars.c,dollars.m,dollars.accountCurrency],['CLP',900000,'USD']);
+ assert.deepEqual([native.c,native.m,native.balanceInPrincipal],['USD',1000,false]);
+ assert.equal(normalizeReport('BCO',[account],'2026-12-28').rows[0].c,'');
+});
 test('bank report rejects missing fields, stale dates, duplicate accounts and partial pages',()=>{
  const row={Empresa:'E1',Cuenta:'CC 1',Moneda:'ARS',Saldo:100,FechaCorte:'2026-11-13'};
  for(const bad of [{Cuenta:undefined},{Moneda:undefined},{Saldo:undefined},{Saldo:'error'},{FechaCorte:'2026-11-12'}]){

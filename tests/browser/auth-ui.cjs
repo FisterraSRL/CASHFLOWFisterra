@@ -1,5 +1,6 @@
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
 (async()=>{
   const html=fs.readFileSync('dist/cashflow.html');
   const company={id:'a0000000-0000-4000-8000-000000000001',code:'EMPRE01',name:'FISTERRA SRL'};
@@ -30,7 +31,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
       if(query.companyId===company.id)return json(200,{source:'BCO',date:query.fecha,rows:[]});
       assert.equal(query.companyId,second.id);
       bankRequests++;
-      return json(200,{source:'BCO',date:query.fecha,rows:[{account:'Cuenta CLP',bank:'Banco Chile',c:'CLP',m:2000}]});
+      const {rows}=normalizeReport('BCO',[{EMPRESA:second.name,CUENTAID:1317,CUENTA:'Cuenta CLP',BANCO:'Banco Chile',
+        MONEDACODIGO:'CLP',MONEDANOMBRE:'Pesos Chilenos',SALDOMONPRINCIPAL:2000,SALDOMONSECUNDARIA:-52390.01}],
+        query.fecha,{bankCompany:{...second,currency:'CLP'}});
+      return json(200,{source:'BCO',date:query.fecha,rows});
     }
     if(req.url==='/api/finnegans-exchange-rates'){
       quoteRequests++;

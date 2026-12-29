@@ -414,7 +414,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.67">v1.0.67</span>
+    <span class="app-version" aria-label="Versión 1.0.68">v1.0.68</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.67</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.68</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -859,7 +859,7 @@ function bankAccounts(state,cutoff){
   if(source?.at!==cutoff)return [];
   const overrides=state.bankOverrides?.[cutoff];
   return (source.rows||[]).map(row=>{
-    const key=bankAccountKey(row),adjustment=overrides?.[key];
+    const key=bankAccountKey(row),adjustment=row.balanceInPrincipal&&!row.c?undefined:overrides?.[key];
     const adjusted=Number.isFinite(adjustment);
     return {...row,key,adjusted,reported:row.m,m:adjusted?adjustment:row.m};
   });
@@ -871,7 +871,7 @@ function openingByBank(entries){
 }
 function bankBalance(){
   const rows=bankAccounts(S,S.ref);
-  if(!rows.length||missingFx(rows).length)return null;
+  if(!rows.length||rows.some(row=>row.balanceInPrincipal&&!row.c)||missingFx(rows).length)return null;
   return{value:rows.reduce((total,row)=>total+ars(row),0),date:S.ref,count:rows.length,adjusted:rows.some(row=>row.adjusted),rows};
 }
 const openingBalance=()=>bankBalance()?.value??(S.saldoFecha===S.ref?S.saldo:0);
@@ -880,7 +880,8 @@ function bankOpeningRows(entries,periodCount){
   return openingByBank(entries).map(({name,value})=>`<tr class="subrow" data-opening-bank><td title="${esc(name)}">${esc(name)}</td><td>${tM(value)}</td><td colspan="${periodCount}"></td></tr>`).join('');
 }
 function bankAmountInPrincipal(row,currency,companyFx,rates){
-  const original=row.localCurrencyLabel?companyFx?.rateCurrency:reportingCurrency(row.c);
+  const original=row.balanceInPrincipal?reportingCurrency(row.c)||currency:
+    row.localCurrencyLabel?companyFx?.rateCurrency:reportingCurrency(row.c);
   if(row.m===0)return 0;
   if(!currency||!original)return NaN;
   if(original===currency)return row.m;
@@ -1032,7 +1033,9 @@ function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
     const accounts=bankAccounts(state,S.ref);
     if(accounts.length){
       banks=accounts.map(row=>{
-        const conversion=usdConversion({m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel},quote);
+        const balance=row.balanceInPrincipal?{principalAmount:row.m,principalCurrency:row.c}:
+          {m:row.m,c:row.c,localCurrencyLabel:row.localCurrencyLabel};
+        const conversion=usdConversion(balance,quote);
         return {...openingBankEntry(row,conversion.usd),account:row.account,adjusted:row.adjusted,conversion};
       });
     }else if(hasManualOpening(state,S.ref)){
@@ -2299,7 +2302,7 @@ async function obtainReport(k){
     }
     if(!data||data.source!==k||data.date!==filters.fecha||!Array.isArray(data.rows))throw new Error('Respuesta de reporte no válida. Se conservaron los datos anteriores.');
     if(!data.rows.length){S.data[k].lastCheck={status:'empty',at:data.date,checkedAt:new Date().toISOString()};save();state.message='La consulta no devolvió registros. Se conservaron los datos actuales; usá Quitar si querés vaciar esta fuente.';return {status:'empty'}}
-    const rowsRequiringArs=k==='PRV'&&AUTH.mode==='users'?data.rows.filter(row=>!Number.isFinite(row.principalAmount)):data.rows;
+    const rowsRequiringArs=k==='BCO'?[]:k==='PRV'&&AUTH.mode==='users'?data.rows.filter(row=>!Number.isFinite(row.principalAmount)):data.rows;
     const withoutRate=missingFx(rowsRequiringArs);
     if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     const warnings=Array.isArray(data.warnings)?data.warnings:[];
@@ -2414,7 +2417,7 @@ function renderDat(){
     return `<div class="card src"><div class="hd"><div><div class="h2">${s.n}</div><div class="st">${s.d}</div></div>${n?(ej?'<span class="chip ej">Ejemplo</span>':`<span class="chip" style="color:var(--good)">Cargado</span>`):'<span class="chip">Sin datos</span>'}</div>
     <div class="st">${n?`${nf0.format(n)} registros${total?' · '+esc(total):''}${d.orig?' · '+esc(d.orig):''}${d.at?' · '+fd(d.at):''}`:'Pendiente de carga'}</div>
     ${d.filters?`<div class="note">Filtros de la carga: ${esc(Object.entries(d.filters).filter(([key,value])=>key!=='fecha'&&key!=='empresa'&&value).map(([key,value])=>((REPORT_FIELDS[k]||[]).find(([f])=>f===key)||[key,key])[1]+': '+value).join(' · ')||'sin filtros adicionales')}</div>`:''}
-    ${s.bank?`<p class="note">Se consulta a la fecha de corte seleccionada arriba. El total se usa como saldo inicial solo si coincide con esa fecha y están cargadas las cotizaciones necesarias. El saldo es el informado por Finnegans; la conciliación bancaria debe verificarse por separado.</p>${n?`<div class="tblwrap"><table><thead><tr><th>Banco y cuenta</th><th>Empresa</th><th>Moneda</th><th>Saldo original</th><th>Saldo en pesos</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${esc([r.bank,r.account].filter(Boolean).join(' · ')||'Sin cuenta')}</td><td>${esc(r.company||'–')}</td><td>${esc(r.c)}</td><td>${nf2.format(r.m)}</td><td>${$f2(ars(r))}</td></tr>`).join('')}</tbody></table></div>`:''}`:s.tpl?`<div><span class="note">Columnas de la plantilla:</span><br>${s.tpl.map(c=>`<code>${c}</code>`).join('')}</div>`:`<div class="note">Usá el mismo listado exportado de Finnegans. Columnas clave: ${s.req.map(c=>`<code>${c}</code>`).join('')}</div>`}
+    ${s.bank?`<p class="note">Se consulta a la fecha de corte seleccionada arriba. El total se usa como saldo inicial solo si coincide con esa fecha y están cargadas las cotizaciones necesarias. El saldo es el informado por Finnegans; la conciliación bancaria debe verificarse por separado.</p>${n?`<div class="tblwrap"><table><thead><tr><th>Banco y cuenta</th><th>Empresa</th><th>Moneda del saldo</th><th>Saldo ERP</th><th>Saldo en ARS</th></tr></thead><tbody>${d.rows.map(r=>`<tr><td>${esc([r.bank,r.account].filter(Boolean).join(' · ')||'Sin cuenta')}</td><td>${esc(r.company||'–')}</td><td>${esc(r.c||(r.balanceInPrincipal?'Principal':'ARS'))}</td><td>${nf2.format(r.m)}</td><td>${(!r.c&&r.balanceInPrincipal)||missingFx([r]).length?'s/d':$f2(ars(r))}</td></tr>`).join('')}</tbody></table></div>`:''}`:s.tpl?`<div><span class="note">Columnas de la plantilla:</span><br>${s.tpl.map(c=>`<code>${c}</code>`).join('')}</div>`:`<div class="note">Usá el mismo listado exportado de Finnegans. Columnas clave: ${s.req.map(c=>`<code>${c}</code>`).join('')}</div>`}
     ${reportOptions(k)}
     <div class="act">${s.bank?'':`<label class="btn pri">Subir Excel<input type="file" accept=".xlsx,.xls,.csv" data-k="${k}"${REPORT_STATE[k]?.busy||API_BATCH.busy?' disabled':''}></label>`}
     <button type="button" class="btn" data-api="${k}" aria-label="Obtener ${esc(s.n)} por API"${REPORT_STATE[k]?.busy||API_BATCH.busy?' disabled':''}>${REPORT_STATE[k]?.busy?'Consultando…':'Obtener por API'}</button>
@@ -2583,20 +2586,20 @@ async function renderUsers(host=$('#v-usr')){
 function renderBankBalances(){
   const view=$('#v-bco'),cutoff=S.ref,rows=bankAccounts(S,cutoff);
   const total=bankBalance(),missing=missingFx(rows);
-  const help=rows.length?'Ingresá el saldo manual en la moneda de la cuenta. Cashflow lo usa en el saldo inicial de este corte.':'Consultá «Saldo de bancos» en Datos y fuentes para cargar las cuentas de esta fecha.';
+  const help=rows.length?'Ingresá el saldo manual en la moneda indicada en la columna Moneda del saldo. Cashflow lo usa en el saldo inicial de este corte.':'Consultá «Saldo de bancos» en Datos y fuentes para cargar las cuentas de esta fecha.';
   view.innerHTML=`<div class="card">
     <div class="toolbar"><div><h2>Saldos bancarios</h2><p class="sub">Fecha de corte ${fd(cutoff)}${AUTH.company?` · ${esc(AUTH.company.name)}`:''}</p></div><button type="button" class="btn" id="bankDataSources">Ir a Datos y fuentes</button></div>
     <p class="note">${help}</p>
     ${missing.length?`<p class="note" role="status">Faltan cotizaciones para convertir a pesos ${esc(missing.join(', '))}.</p>`:''}
-    ${rows.length?`<div class="tblwrap"><table><thead><tr><th scope="col">Banco</th><th scope="col">Cuenta</th><th scope="col">Empresa</th><th scope="col">Moneda</th><th scope="col">Saldo ERP</th><th scope="col">Saldo aplicado</th><th scope="col">Ajuste manual</th></tr></thead>
+    ${rows.length?`<div class="tblwrap"><table><thead><tr><th scope="col">Banco</th><th scope="col">Cuenta</th><th scope="col">Empresa</th><th scope="col">Moneda de la cuenta</th><th scope="col">Moneda del saldo</th><th scope="col">Saldo ERP</th><th scope="col">Saldo aplicado</th><th scope="col">Ajuste manual</th></tr></thead>
     <tbody>${rows.map((row,index)=>`<tr>
-      <td>${esc(row.bank||'—')}</td><td>${esc(row.account||'—')}</td><td>${esc(row.company||AUTH.company?.name||'—')}</td><td>${esc(row.c||'ARS')}</td>
+      <td>${esc(row.bank||'—')}</td><td>${esc(row.account||'—')}</td><td>${esc(row.company||AUTH.company?.name||'—')}</td><td>${esc(row.accountCurrency||(!row.balanceInPrincipal&&row.c)||'—')}</td><td>${esc(row.c||(row.balanceInPrincipal?'Principal':'ARS'))}</td>
       <td>${nf2.format(row.reported)}</td><td><b>${nf2.format(row.m)}</b>${row.adjusted?' <span class="chip">Manual</span>':''}</td>
-      <td><form class="bank-adjustment" data-bank-adjustment="${index}">
+      <td>${row.balanceInPrincipal&&!row.c?'—':`<form class="bank-adjustment" data-bank-adjustment="${index}">
         <input name="amount" type="text" inputmode="decimal" maxlength="32" value="${row.adjusted?nf2.format(row.m):''}" placeholder="Saldo manual" aria-label="Saldo manual de ${esc(row.account||row.bank||'la cuenta')}">
         <button type="submit" class="btn" aria-label="Aplicar ajuste de ${esc(row.account||row.bank||'la cuenta')}">Aplicar</button>
         ${row.adjusted?`<button type="button" class="btn" data-bank-restore aria-label="Usar saldo ERP de ${esc(row.account||row.bank||'la cuenta')}">Usar ERP</button>`:''}
-      </form></td>
+      </form>`}</td>
     </tr>`).join('')}</tbody></table></div>
     <p><strong>Saldo inicial en pesos ${total?'$ '+nf2.format(total.value):'s/d'}</strong></p>`:''}
     <p class="msg" id="bankAdjustmentMessage" role="status"></p>

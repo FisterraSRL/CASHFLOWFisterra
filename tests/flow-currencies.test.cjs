@@ -83,17 +83,18 @@ test('consolidated flow converts all projected sources and adjusted opening bala
   const account=row('BCO','Banco Chile',10000,{account:'Cuenta CLP',company:'Empresa chilena',bank:'Banco Chile'});
   const adjustedKey=context.bankAccountKey(account);
   const state={data:{
-    BCO:{at:today,rows:[account,row('BCO','Banco USD',3,{c:'USD',bank:'Banco USD'})]},
+    BCO:{at:today,rows:[account,row('BCO','Banco USD',3,{c:'USD',bank:'Banco USD'}),
+      row('BCO','Cuenta dólares en moneda principal',5000,{c:'',accountCurrency:'USD',balanceInPrincipal:true,secondaryAmount:30})]},
     CHP:{rows:[row('CHP','Cheques emitidos',-3000),row('CHP','Conciliado',-9000,{conciliado:true})]},
     CHT:{rows:[row('CHT','Cheques en cartera',4000,{e:'En Cartera'}),row('CHT','Endosado',9000,{e:'Endosado'})]},
     PRE:{rows:[row('PRE','Préstamos',-1000)]},LEA:{rows:[row('LEA','Leasing',-2000)]},
     ARCA:{rows:[row('ARCA','Plan de pagos ARCA',-5,{c:'USD'})]}
   },bankOverrides:{[today]:{[adjustedKey]:20000}}};
   const flow=context.consolidatedCompanyFlow({state,company:context.AUTH.company},['D']);
-  assert.equal(flow.cells.D.opening,23);
+  assert.equal(flow.cells.D.opening,28);
   assert.equal(flow.cells.D.in,4);
   assert.equal(flow.cells.D.out,-11);
-  assert.equal(flow.cells.D.closing,16);
+  assert.equal(flow.cells.D.closing,21);
   assert.equal(flow.banks[0].conversion.source,20000);
   assert.equal(flow.movements.length,5);
   assert.equal(flow.needsQuote,false);
