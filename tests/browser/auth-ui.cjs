@@ -106,10 +106,24 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
     await page.locator('nav.tabs button[data-t="flu"]').click();
     await page.evaluate(()=>{
       S.data.CLI.rows=[{s:'CLI',id:'CLI-primary',company:AUTH.company.name,p:'Cliente moneda',cat:'Cobranza clientes',f:S.ref,m:3,c:'USD',principalAmount:170,secondaryAmount:2,doc:'Comprobante 1'}];
+      S.data.BCO={at:S.ref,rows:[
+        {bank:'Banco común',account:'Caja de ahorro',accountId:'1',c:'ARS',m:100},
+        {bank:'Banco común',account:'Cuenta corriente',accountId:'2',c:'ARS',m:80}
+      ]};
       S.tc=1000;renderAll();
     });
     assert.match(await page.locator('#v-flu tr.sec').first().innerText(),/170,00/);
     assert.doesNotMatch(await page.locator('#v-flu tr.sec').first().innerText(),/3\.000,00/);
+    const flowCurrencies=page.locator('#v-flu').getByLabel('Moneda',{exact:true});
+    const accounts=page.locator('#flow-detail-opening [data-opening-bank]');
+    assert.equal(await accounts.count(),2);
+    assert.match(await accounts.first().innerText(),/Banco común · Caja de ahorro\s+100,00/);
+    await flowCurrencies.selectOption('USD');
+    await page.waitForFunction(()=>FINNEGANS_FX.data?.results?.length===2);
+    assert.match(await page.locator('#v-flu tr.sec').first().innerText(),/8,50/);
+    assert.match(await accounts.first().innerText(),/5,00/);
+    assert.match(await accounts.last().innerText(),/4,00/);
+    await flowCurrencies.selectOption('principal');
     await page.getByRole('tab',{name:'Vencimientos',exact:true}).click();
     const cutoff=await page.locator('#pRef').inputValue();
     assert.match(await page.locator(`#v-ven .day[data-f="${cutoff}"]`).innerText(),/\+170,00/);
@@ -119,6 +133,7 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
     await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
     await page.locator(`#v-flu [data-cons-company="${second.id}"]`).check();
     await page.getByText('Flujo de fondos consolidado').waitFor();
+    assert.equal(await flowCurrencies.count(),0);
     await page.waitForFunction(()=>FINNEGANS_FX.data?.results?.length===2);
     await page.getByText('FISTERRA CHILE S.P.A. · Banco Chile · Cuenta CLP',{exact:true}).waitFor();
     assert.equal(bankRequests,1);

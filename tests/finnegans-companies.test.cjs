@@ -34,11 +34,11 @@ test('company catalog preserves Finnegans country and principal currency codes',
 
 test('quote lookup reads metadata for assigned companies even if the ERP omits activo',()=>{
   const rows=[
-    {Codigo:'EMPRE01',Empresa:'Fisterra',Codigopais:'ARG',Codigomonedaprincipal:'PES'},
+    {Codigo:'EMPRE01',Empresa:'Fisterra',Codigopais:'ARG',Codigomonedaprincipal:'PES',CodigoMonedaSecundaria:'DOL'},
     {Codigo:'CHILE',Empresa:'Fisterra Chile',Codigopais:'CHL',Activo:false},
     {Codigo:'OTHER',Empresa:'Other',Codigopais:'USA'}
   ];
   assert.deepEqual([...companyCurrencyMetadata(rows,new Set(['EMPRE01','CHILE']))],
-    [['EMPRE01',{countryCode:'ARG',principalCurrency:'PES'}]]);
+    [['EMPRE01',{countryCode:'ARG',principalCurrency:'PES',secondaryCurrency:'DOL'}]]);
   assert.equal(companyCurrencyMetadata([...rows,rows[0]],new Set(['EMPRE01'])).size,0);
 });

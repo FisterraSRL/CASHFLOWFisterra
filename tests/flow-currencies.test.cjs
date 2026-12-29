@@ -10,13 +10,13 @@ const context=vm.createContext({reportToday:()=>today,
   AUTH:{company:{id:'chile',name:'Empresa chilena'}},
   S:{data:{CLI:{rows:[{s:'CLI',principalAmount:123000,secondaryAmount:123}]},PRV:{rows:[]}}},
   FINNEGANS_FX:{data:{results:[
-    {countryCode:'CHL',date:today,companies:[{id:'chile',principalCurrency:'CL'}],quotes:[{rate:1000,buy:990}]},
+    {countryCode:'CHL',date:today,companies:[{id:'chile',principalCurrency:'CL',secondaryCurrency:'EUR'}],quotes:[{rate:1000,buy:990}]},
     {date:today,companies:[{id:'argentina',principalCurrency:'PES'}],quotes:[{sell:1628,buy:1590}]}
   ]}}
 });
 vm.runInContext(source.slice(source.indexOf('const balanceDocument='),source.indexOf('const showAmount='))
   +source.slice(source.indexOf('function singleProjection()'),source.indexOf('const isIn=cat=>'))
-  +chunk('function bankAccountKey(','function openingByBank(')
+  +chunk('function bankAccountKey(','function bankBalance(')
   +chunk('const openingBankEntry=','function bankOpeningRows(')
   +chunk('function bankAmountInPrincipal(','/* ---------- movimientos ---------- */')
   +chunk('function hasManualOpening(','async function loadConsolidated('),context);
@@ -52,6 +52,27 @@ test('a single company still uses its unconverted principal amount',()=>{
   const projection=singleProjection();
   assert.equal(projection.currency,'CLP');
   assert.equal(projection.amount(context.S.data.CLI.rows[0]),123000);
+});
+
+test('an individual USD view values the same principal at the company rate',()=>{
+  const primary=context.singleProjection();
+  assert.equal(context.singleFlowAmounts(primary,'principal').convert(123000),123000);
+  const usd=context.singleFlowAmounts(primary,'USD');
+  assert.equal(usd.currency,'USD');
+  assert.equal(usd.convert(-123000),-123);
+  assert.equal(usd.needsQuote,false);
+  const unavailable=context.singleFlowAmounts({currency:'ARS'},'USD');
+  assert.equal(unavailable.needsQuote,true);
+  assert.ok(Number.isNaN(unavailable.convert(100)));
+});
+
+test('a configured secondary currency other than USD uses the corresponding reported amounts',()=>{
+  const primary=context.singleProjection();
+  assert.equal(primary.secondaryCurrency,'EUR');
+  const display=context.singleFlowAmounts(primary,primary.secondaryCurrency);
+  assert.equal(display.convert(123000,{s:'CLI',secondaryAmount:111}),111);
+  assert.ok(Number.isNaN(display.convert(123000,{s:'CLI',secondaryAmount:123,secondaryCurrency:'USD'})));
+  assert.ok(Number.isNaN(display.convert(123000,{s:'BCO',secondaryAmount:110,adjusted:true})));
 });
 
 test('the individual opening balance converts current-cutoff accounts to the principal currency',()=>{
