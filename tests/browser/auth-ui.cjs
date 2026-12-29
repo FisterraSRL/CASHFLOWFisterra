@@ -36,12 +36,12 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
         query.fecha,{bankCompany:{...second,currency:'CLP'}});
       return json(200,{source:'BCO',date:query.fecha,rows});
     }
-    if(req.url==='/api/finnegans-exchange-rates'){
+    if(req.url.startsWith('/api/finnegans-exchange-rates?')){
       quoteRequests++;
-      const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
+      const date=new URL(req.url,'http://localhost').searchParams.get('cutoff');
       return json(200,{results:[
         {countryCode:'CHL',date,companies:[{...second,principalCurrency:'CLP'}],quotes:[{rate:10}]},
-        {countryCode:'ARG',date,companies:[{...company,principalCurrency:'PES'}],quotes:[{rate:20}]}
+        {countryCode:'ARG',date,companies:[{...company,principalCurrency:'PES'}],quotes:[{rate:20,effectiveDate:'2000-01-01'}]}
       ],companiesWithoutCountry:[]});
     }
     if(req.url==='/api/consolidated'){

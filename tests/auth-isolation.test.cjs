@@ -55,6 +55,35 @@ test('dollar quotes cover assigned active companies and query each country once'
   assert.equal(response.statusCode,200);
   assert.deepEqual(queried,['ARG','CHL']);
   assert.deepEqual(response.body.results[0].companies.map(company=>company.name),[own.name,third.name]);
+  assert.equal(response.body.argentina.quotes[0].rate,1600);
+});
+test('ARS reporting obtains the Argentina rate even when the user only has a Chilean company',async t=>{
+  const queried=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([{Codigo:own.code,Empresa:own.name,CodigoPais:'CHL'}]);
+    const country=url.searchParams.get('PARAMWEBREPORT_Pais');
+    queried.push(country);
+    return Response.json([{COTIZACION:country==='ARG'?1600:900}]);
+  });
+  const result=await call(ratesHandler,'GET',null);
+  assert.equal(result.statusCode,200);
+  assert.deepEqual(queried,['CHL','ARG']);
+  assert.deepEqual(result.body.results.map(entry=>entry.countryCode),['CHL']);
+  assert.equal(result.body.results[0].quotes[0].rate,900);
+  assert.equal(result.body.argentina.quotes[0].rate,1600);
+  assert.deepEqual(result.body.argentina.companies,[]);
+});
+test('the report requests dollar quotes up to the supplied historical cutoff',async t=>{
+  const cutoff='2026-11-19';
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.pathname==='/api/empresaSucursal/list')return Response.json([{Codigo:own.code,Empresa:own.name,CodigoPais:'ARG'}]);
+    assert.equal(url.searchParams.get('PARAMWEBREPORT_FechaHasta'),cutoff);
+    return Response.json([{COTIZACION:1500,FECHAVIGENCIA:'18-11-2026'}]);
+  });
+  const result=await call(ratesHandler,'GET',null,undefined,'/?cutoff='+cutoff);
+  assert.equal(result.statusCode,200);
+  assert.equal(result.body.argentina.date,cutoff);
+  assert.equal(result.body.argentina.quotes[0].effectiveDate,'18-11-2026');
 });
 test('workspace requires a session and reads only the selected company row',async()=>{
   assert.equal((await call(workspaceHandler,'GET',null,'')).statusCode,401);

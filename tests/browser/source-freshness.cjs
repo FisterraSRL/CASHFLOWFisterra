@@ -5,7 +5,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   const html=fs.readFileSync('dist/cashflow.html');
   const server=http.createServer((req,res)=>{
     if(req.url==='/api/workspace'){res.setHeader('Content-Type','application/json');return res.end('{"mode":"local"}')}
-    if(req.url==='/api/finnegans-config'){res.setHeader('Content-Type','application/json');return res.end('{"enabled":false,"sources":{},"defaults":{"BCO":{"empresa":"EMPRE01"}}}')}
+    if(req.url==='/api/finnegans-config'||req.url.startsWith('/api/finnegans-exchange-rates?')){
+      res.setHeader('Content-Type','application/json');
+      const date=new URL(req.url,'http://localhost').searchParams.get('cutoff');
+      return res.end(JSON.stringify(req.url.endsWith('config')?{enabled:true,sources:{}}:
+        {results:[],argentina:{countryCode:'ARG',date,companies:[],quotes:[{rate:1000}]},companiesWithoutCountry:[]}));
+    }
     res.setHeader('Content-Type','text/html;charset=utf-8');res.end(html);
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -14,7 +19,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     const page=await browser.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}`);
-    await page.waitForFunction(()=>WORKSPACE.mode==='local');
+    await page.waitForFunction(()=>WORKSPACE.mode==='local'&&rateFor('USD')===1000);
+    assert.equal(await page.locator('#pTc').count(),0);
+    await page.getByRole('tab',{name:'Datos y fuentes',exact:true}).click();
+    await page.locator('#dollarQuoteSource').selectOption('manual');
+    await page.locator('#dollarQuoteManual').fill('1300');
+    await page.getByRole('button',{name:'Guardar cotización',exact:true}).click();
+    assert.equal(await page.evaluate(()=>rateFor('USD')),1300);
+    await page.reload();
+    await page.waitForFunction(()=>rateFor('USD')===1300);
+    await page.getByRole('tab',{name:'Datos y fuentes',exact:true}).click();
+    await page.locator('#dollarQuoteSource').selectOption('erp');
+    await page.getByRole('button',{name:'Guardar cotización',exact:true}).click();
+    await page.waitForFunction(()=>rateFor('USD')===1000);
     await page.evaluate(()=>{
       const today=reportToday();
       for(const key of Object.keys(S.data))S.data[key]={rows:[]};
@@ -31,7 +48,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.evaluate(()=>{S.ref=reportToday();save();renderAll()});
     assert.equal(await page.evaluate(()=>openingBalance()),500);
     await page.evaluate(()=>{
-      S.tc=1000;
+      S.tc=99999;
       const accounts=S.data.BCO.rows;
       accounts[0].accountId='1';
       accounts.push(
@@ -46,7 +63,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await page.getByRole('button',{name:'Aplicar ajuste de CC 1',exact:true}).click();
     assert.equal(await page.evaluate(()=>openingBalance()),1270.25);
     await page.reload();
-    await page.waitForFunction(()=>document.body.className==='workspace-ready');
+    await page.waitForFunction(()=>document.body.className==='workspace-ready'&&rateFor('USD')===1000);
+    await page.getByRole('tab',{name:'Saldos bancarios',exact:true}).click();
     assert.equal(await control.inputValue(),'250,25');
     await page.evaluate(()=>{S.data.BCO.rows[0].m=600;S.data.BCO.rows[0].id='BCO-1-reconsultado';save();renderAll()});
     assert.equal(await page.evaluate(()=>openingBalance()),1270.25);
@@ -56,7 +74,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     });
     assert.ok(Math.abs(consolidated-1.27025)<1e-9);
     await page.getByRole('tab',{name:'Flujo de fondos',exact:true}).click();
-    assert.deepEqual(await page.locator('#v-flu tr[data-opening-bank] td:first-child').allTextContents(),['Banco A','Banco B']);
+    assert.deepEqual(await page.locator('#v-flu tr[data-opening-bank] td:first-child').allTextContents(),['Banco A · CC 1','Banco A · CC 2','Banco B · CC 3']);
     await page.evaluate(()=>{S.ref=addD(reportToday(),1);renderAll()});
     assert.equal(await page.evaluate(()=>openingBalance()),0);
     await page.evaluate(()=>{S.ref=reportToday();renderAll()});
@@ -76,6 +94,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     assert.match(await page.locator('#v-dat').innerText(),/Las fuentes del flujo tienen fechas diferentes/);
     assert.match(await page.locator('#v-dat').innerText(),/Proveedores: datos del/);
     await page.reload();
+    await page.waitForFunction(()=>rateFor('USD')===1000);
     assert.match(await page.locator('#sourceBanner').innerText(),/distintas fechas/);
     await page.evaluate(()=>{S.data.PRV.at=reportToday();S.data.CHT={rows:[],lastCheck:{status:'empty',at:reportToday()}};save();renderAll()});
     assert.equal(await page.locator('#sourceBanner').innerText(),'');

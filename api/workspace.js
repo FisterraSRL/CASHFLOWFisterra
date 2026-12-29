@@ -28,6 +28,12 @@ function validPayload(payload){
   const state=payload.state,filters=payload.filters;
   if(!state||typeof state!=='object'||Array.isArray(state)||!state.data||typeof state.data!=='object'||Array.isArray(state.data))return false;
   if(state.bankOverrides!==undefined&&!validBankOverrides(state.bankOverrides))return false;
+  if(state.dollarQuote!==undefined){
+    const quote=state.dollarQuote;
+    if(!quote||!['erp','manual'].includes(quote.source)||!/^[A-Z]{3}$/.test(quote.currency)||
+      (quote.rate!==null&&(!Number.isFinite(quote.rate)||quote.rate<=0||quote.rate>=1e12))||
+      (quote.source==='manual'&&quote.rate===null))return false;
+  }
   if(state.excludedDocuments!==undefined&&(!Array.isArray(state.excludedDocuments)||state.excludedDocuments.some(entry=>
     !entry||['key','document','organization','company','category','date','currency'].some(field=>typeof entry[field]!=='string')||
     !entry.key||!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||!Number.isFinite(entry.amount))))return false;

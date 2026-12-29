@@ -414,7 +414,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.70">v1.0.70</span>
+    <span class="app-version" aria-label="Versión 1.0.71">v1.0.71</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -441,7 +441,6 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <div class="params" role="region" aria-label="Parámetros">
   <div class="fld"><label for="pRef">Fecha de corte</label><input type="date" id="pRef"></div>
   <div class="fld"><label for="pSaldo">Saldo bancos al corte ($)</label><input class="num" id="pSaldo" inputmode="decimal" placeholder="Ingresar saldo"></div>
-  <div class="fld"><label for="pTc">TC USD ($)</label><input class="num" id="pTc" inputmode="decimal" placeholder="Ingresar TC" style="width:100px"></div>
   <div class="fld"><label for="pHor">Horizonte</label>
     <select id="pHor"><option value="30">30 días</option><option value="90">90 días</option><option value="180">6 meses</option><option value="365">12 meses</option></select></div>
   <div class="fld"><label for="pAmounts">Importes detallados</label>
@@ -486,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.70</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.71</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -532,7 +531,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <ul>
 <li><strong>Fecha de corte:</strong> punto de partida de la proyección. Si cambia, volvé a consultar el saldo bancario para esa fecha o ingresá un saldo manual correspondiente.</li>
 <li><strong>Saldo bancos al corte:</strong> suma de las cuentas obtenidas por API cuando la fecha coincide con el corte y existen las cotizaciones necesarias. Si no hay saldo API válido, se puede cargar uno manual.</li>
-<li><strong>TC USD:</strong> equivalencia de un dólar en pesos argentinos que usa la proyección. La consulta de cotizaciones de Finnegans se muestra como referencia en <strong>Datos y fuentes</strong>.</li>
+<li><strong>Cotización del dólar:</strong> en <strong>Datos y fuentes → Cotización del dólar por país</strong>, elegí <strong>Usar Finnegans</strong> o <strong>Usar manual</strong>, ingresá el valor si corresponde y guardá. La elección se guarda para la empresa actual. Finnegans se consulta hasta la fecha de corte y se aplica la última cotización vigente hasta esa fecha, incluso si corresponde a un día anterior. Los importes expresados en ARS usan una cotización en ARS por dólar.</li>
 <li><strong>Horizonte:</strong> 30 días, 90 días, 6 meses o 12 meses.</li>
 <li>En <strong>Importes detallados</strong>, elegí <strong>Importe con decimales</strong>, <strong>Importe sin decimales</strong>, <strong>Miles</strong> o <strong>Millones</strong>. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.</li>
 <li><strong>Agrupar por:</strong> día, semana, mes o año para el flujo.</li>
@@ -625,7 +624,7 @@ const AMOUNT_LABELS={ARS:'pesos argentinos con dos decimales',ARS0:'pesos argent
 let AMOUNT_UNIT='ARS';
 try{const saved=localStorage.getItem(AMOUNT_UNIT_KEY);if(Object.hasOwn(AMOUNT_LABELS,saved))AMOUNT_UNIT=saved}catch{}
 const todayISO=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
-let S={ref:RAW.ref>todayISO?RAW.ref:todayISO,tc:RAW.tc,fx:{},saldo:0,hor:90,gran:'S',incChq:false,tab:'res',calM:null,calF:'all',pptM:null,data:null};
+let S={ref:RAW.ref>todayISO?RAW.ref:todayISO,fx:{},saldo:0,hor:90,gran:'S',incChq:false,tab:'res',calM:null,calF:'all',pptM:null,data:null};
 function freshData(){const at=RAW.mov.length||RAW.cartera.length?RAW.ref:null;return{
   BCO:{rows:[]},
   CLI:{rows:RAW.mov.filter(r=>r.s==='CLI'),orig:at?'Finnegans · Excel':null,at},
@@ -655,7 +654,7 @@ function save(){let localSaved=true;if(WORKSPACE.mode!=='ready')try{localStorage
 function saveView(){if(WORKSPACE.mode==='local')save()}
 function workspaceHeaders(){return WORKSPACE.key?{'x-cashflow-key':WORKSPACE.key}:{}}
 function workspacePayload(){
-  const keys=['ref','tc','fx','saldo','saldoFecha','saldoManualSet','bankOverrides','hor','gran','incChq','bal','excl','excludedDocuments','ovr','inc','data','dateChanges'];
+  const keys=['ref','fx','dollarQuote','saldo','saldoFecha','saldoManualSet','bankOverrides','hor','gran','incChq','bal','excl','excludedDocuments','ovr','inc','data','dateChanges'];
   const state=Object.fromEntries(keys.filter(k=>S[k]!==undefined).map(k=>[k,S[k]]));
   const filters=Object.fromEntries(Object.entries(REPORT_FIELDS).map(([k,fields])=>[k,Object.fromEntries(fields.map(([field])=>[field,REPORT_STATE[k].filters[field]||'']))]));
   return {version:1,state,filters,...(AUTH.mode!=='users'&&WORKSPACE.vault?{vault:WORKSPACE.vault}:{})};
@@ -731,6 +730,7 @@ function finishWorkspace(){
   credentialsReady=AUTH.mode==='users'?Promise.resolve():restoreCredentials().then(syncWorkspaceCredentials).finally(()=>{if(S.tab==='dat')renderDat()});
   renderAuthUserbar();
   WORKSPACE.hydrating=true;ensureDateChanges();setTab('res');renderAll();WORKSPACE.hydrating=false;sharedReady=restoreSharedConnection();
+  void ensureFinnegansFx();
 }
 async function loadWorkspace(){
   if(location.protocol==='file:'){WORKSPACE.mode='local';finishWorkspace();return}
@@ -788,7 +788,7 @@ const $f2=v=>{
   const text=AMOUNT_UNIT==='K'?formatThousands(amount)+' mil':(AMOUNT_UNIT==='ARS0'?nf0:nf2).format(amount);
   return `${sign}$ ${text}`;
 };
-const $M=v=>{const a=Math.abs(v)/1e6;return (v<0?'−':'')+'$ '+(a>=100?nf0.format(a):nf1.format(a))+' M'};
+const $M=v=>{if(!Number.isFinite(v))return 's/d';const a=Math.abs(v)/1e6;return (v<0?'−':'')+'$ '+(a>=100?nf0.format(a):nf1.format(a))+' M'};
 const hasAmount=v=>Math.abs(v)>=0.005;
 const amountUnitLabel=()=>AMOUNT_LABELS[AMOUNT_UNIT];
 const agendaAmountUnit=()=>({K:'mil $',M:'M'})[AMOUNT_UNIT]||'$';
@@ -800,7 +800,9 @@ function tM(value){
   if(AMOUNT_UNIT==='M')return sign+(amount<5e4?nfSmallM:nf1).format(amount/1e6);
   return sign+(AMOUNT_UNIT==='ARS0'?nf0:nf2).format(amount);
 }
-const rateFor=c=>c==='ARS'?1:c==='USD'?S.tc:Number(S.fx?.[c]);
+const argentinaQuote=()=>FINNEGANS_FX.data?.argentina||FINNEGANS_FX.data?.results?.find(result=>/^(ARG|AR)$/i.test(result.countryCode));
+const argentinaDollarRate=(choice=S.dollarQuote)=>manualDollarRate(choice,'ARS')??currentDollarRate(argentinaQuote())??NaN;
+const rateFor=c=>c==='ARS'?1:c==='USD'?argentinaDollarRate():Number(S.fx?.[c]);
 const missingFx=rows=>[...new Set(rows.map(r=>r.c).filter(c=>c&&c!=='ARS'&&!(rateFor(c)>0)))].sort();
 const loadedMovements=()=>Object.values(S.data).flatMap(d=>d.rows||[]).filter(r=>r.c&&Number.isFinite(r.m));
 const ars=r=>r.m*rateFor(r.c||'ARS');
@@ -841,17 +843,49 @@ function reportingCurrency(value){
   const code=String(value||'').trim().toUpperCase();
   return ({PES:'ARS',DOL:'USD',DOLB:'USD',CL:'CLP',COL:'COP','PESOS URUGUAYOS':'UYU','NUEVO SOL PERUANO':'PEN'})[code]||code;
 }
-function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],today=reportToday()){
+function quoteCutoff(){
+  const today=reportToday();
+  return S.ref&&S.ref<today?S.ref:today;
+}
+function latestDollarQuote(result,cutoff=quoteCutoff()){
+  if(result?.date!==cutoff)return null;
+  let latest='',rates=new Set();
+  const undated=new Set();
+  for(const row of result.quotes||[]){
+    const value=row.rate??row.sell;
+    if(!Number.isFinite(value)||value<=0)continue;
+    const raw=row.effectiveDate||'';
+    if(!raw){undated.add(value);continue}
+    const isoDate=raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+    const localDate=raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+    const date=isoDate?`${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`:localDate?`${localDate[3]}-${localDate[2]}-${localDate[1]}`:'';
+    if(!date||date>cutoff||date<latest)continue;
+    const parsed=new Date(date+'T00:00:00Z');
+    if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)continue;
+    if(date>latest){latest=date;rates=new Set()}
+    rates.add(value);
+  }
+  const candidates=latest?rates:undated;
+  return candidates.size===1?{rate:[...candidates][0],effectiveDate:latest||null}:null;
+}
+function currentDollarRate(result,cutoff=quoteCutoff()){
+  return latestDollarQuote(result,cutoff)?.rate??null;
+}
+function manualDollarRate(choice,currency){
+  return choice?.source==='manual'&&choice.currency===currency&&Number.isFinite(choice.rate)&&choice.rate>0&&choice.rate<1e12?choice.rate:null;
+}
+function companyQuote(companyId,results=FINNEGANS_FX.data?.results||[],cutoff=quoteCutoff(),choice=companyId===AUTH.company?.id?S.dollarQuote:null){
   for(const result of results){
     const company=result.companies.find(entry=>entry.id===companyId);
     if(!company)continue;
     const currency=reportingCurrency(company.principalCurrency);
     const rateCurrency=({ARG:'ARS',AR:'ARS',CHL:'CLP',CL:'CLP',COL:'COP',CO:'COP',MEX:'MXN',MX:'MXN',URY:'UYU',UY:'UYU',PER:'PEN',PE:'PEN',USA:'USD',US:'USD'})[String(result.countryCode||'').toUpperCase()]||currency;
-    const rates=new Set((result.date===today?result.quotes||[]:[]).map(quote=>quote.rate??quote.sell).filter(rate=>Number.isFinite(rate)&&rate>0));
     const secondaryCurrency=reportingCurrency(company.secondaryCurrency);
-    return {currency,secondaryCurrency:/^[A-Z]{3}$/.test(secondaryCurrency)?secondaryCurrency:'',rateCurrency,rate:rates.size===1?[...rates][0]:null};
+    const manual=manualDollarRate(choice,rateCurrency);
+    return {currency,secondaryCurrency:/^[A-Z]{3}$/.test(secondaryCurrency)?secondaryCurrency:'',rateCurrency,rate:manual??currentDollarRate(result,cutoff),manual:manual!==null};
   }
-  return null;
+  const rateCurrency=choice?.currency,rate=manualDollarRate(choice,rateCurrency);
+  return rate!==null?{currency:rateCurrency,rateCurrency,rate,manual:true}:null;
 }
 function usdConversion(row,quote){
   // Revalue the outstanding principal at today's country rate. The ERP's secondary
@@ -885,7 +919,7 @@ function bankBalance(){
   if(!rows.length||rows.some(row=>row.balanceInPrincipal&&!row.c)||missingFx(rows).length)return null;
   return{value:rows.reduce((total,row)=>total+ars(row),0),date:S.ref,count:rows.length,adjusted:rows.some(row=>row.adjusted),rows};
 }
-const openingBalance=()=>bankBalance()?.value??(S.saldoFecha===S.ref?S.saldo:0);
+const openingBalance=()=>bankBalance()?.value??(hasManualOpening(S,S.ref)?S.saldo:bankAccounts(S,S.ref).length?NaN:0);
 const openingBankEntry=(row,value)=>({name:row.bank,account:row.account,value});
 function bankOpeningRows(entries,periodCount){
   const accounts=entries.map(({name,account,value})=>({label:[name,account].filter(Boolean).join(' · ')||'Banco sin identificar',value}));
@@ -912,7 +946,7 @@ function singleBankOpening(currency,convert=value=>value){
   const conflicts=new Set();
   for(const {companies} of results){
     for(const entry of companies){
-      const quote=companyQuote(entry.id,results);
+      const quote=companyQuote(entry.id,results,quoteCutoff(),null);
       if(!quote?.rate||quote.rateCurrency==='USD')continue;
       const previous=rates.get(quote.rateCurrency);
       if(previous&&previous!==quote.rate)conflicts.add(quote.rateCurrency);
@@ -921,6 +955,7 @@ function singleBankOpening(currency,convert=value=>value){
   }
   for(const code of conflicts)rates.delete(code);
   const companyFx=companyQuote(company.id);
+  if(companyFx?.rate&&companyFx.rateCurrency!=='USD')rates.set(companyFx.rateCurrency,companyFx.rate);
   const balances=rows.map(row=>bankAmountInPrincipal(row,currency,companyFx,rates));
   const banks=rows.map((row,index)=>openingBankEntry(row,convert(balances[index],row)));
   const manual=!banks.length&&lookup?.error&&hasManualOpening(S,cutoff);
@@ -1026,7 +1061,7 @@ function bindConsolidatedPicker(){
 function hasManualOpening(state,cutoff){return state?.saldoFecha===cutoff&&!!(state.saldoManualSet||state.saldo)}
 function consolidatedCompanyFlow(workspace,cols,{includeOpening=true}={}){
   const state=workspace.state||{data:{}},company=workspace.company,source=state.data||{},warnings=[];
-  const quote=companyQuote(company.id);
+  const quote=companyQuote(company.id,undefined,quoteCutoff(),state.dollarQuote??null);
   const amount=row=>consolidatedUsdAmount(row,quote);
   const raw=[];
   for(const k of ['CLI','CHP','PRE','LEA','ARCA'])for(const r of source[k]?.rows||[])if(k!=='CHP'||!r.conciliado)raw.push(r);
@@ -1476,10 +1511,11 @@ function idxHTML(I){
    <div class="bflds">${inp('bV','Ventas últimos 12 meses ($)',B.v)}${inp('bC','Compras últimos 12 meses ($)',B.c)}${inp('bA','Activo total ($)',B.a)}${inp('bP','Pasivo total ($)',B.p)}</div>
    <p class="note">Cuando la app se conecte al datawarehouse de Finnegans, estos valores saldrán de la facturación y de la contabilidad.</p></details></div>`}
 function renderRes(){
-  const mv=flowMovs(),missing=missingFx(mv);
-  if(missing.length){
-    $('#v-res').innerHTML=`<div class="card" role="status"><h2>Resumen en pesos argentinos</h2><p>Faltan cotizaciones a ARS para ${esc(missing.join(', '))}. Podés consultar la proyección en moneda principal en Flujo de fondos.</p><button class="btn" type="button" id="summaryOpenFlow">Ir a Flujo de fondos</button></div>`;
+  const mv=flowMovs(),missing=missingFx([...mv,...(hasManualOpening(S,S.ref)?[]:bankAccounts(S,S.ref))]);
+  if(missing.length||!Number.isFinite(openingBalance())){
+    $('#v-res').innerHTML=`<div class="card" role="status"><h2>Resumen en pesos argentinos</h2><p>${missing.length?'Faltan cotizaciones a ARS para '+esc(missing.join(', '))+'.':'Falta identificar la moneda del saldo bancario.'} Podés consultar la proyección en moneda principal en Flujo de fondos.</p><button class="btn" type="button" id="summaryOpenFlow">Ir a Flujo de fondos</button> <button class="btn" type="button" id="summaryOpenQuotes">Ver cotizaciones</button></div>`;
     $('#summaryOpenFlow').onclick=()=>setTab('flu');
+    $('#summaryOpenQuotes').onclick=()=>setTab('dat');
     return;
   }
   const F=buildFlow(mv),ref=S.ref,d30=addD(ref,30);
@@ -1591,7 +1627,7 @@ function renderFlu(){
   const amount=row=>convert(principal.amount(row),row);
   const bank=singleBankOpening(principal.currency,convert),cutoff=S.ref;
   const bankStatus=bank.needsBank?(bank.lookup?.error||'Consultando saldos bancarios al '+fd(cutoff)+'…'):'';
-  const loadingCurrency=AUTH.company&&!companyQuote(AUTH.company.id)&&FINNEGANS_FX.attemptedOn!==reportToday();
+  const loadingCurrency=AUTH.company&&!companyQuote(AUTH.company.id)&&FINNEGANS_FX.attemptedOn!==quoteCutoff();
   const quoteControl=AUTH.company?consolidatedQuoteControl([{needsQuote:bank.needsQuote||needsQuote||loadingCurrency}]):'';
   const movements=allMovs(principal.amount).filter(r=>principal.include(r)&&(S.incChq||!chpPend(r)));
   const unavailableSecondary=mode!=='USD'&&mode!=='principal'&&(bank.banks.some(row=>!Number.isFinite(row.value))||movements.some(row=>!Number.isFinite(amount(row))));
@@ -1831,7 +1867,7 @@ function renderConsolidatedExecuted(ids){
     const state=w.state||{data:{}},data=state.data||{},converted={};
     for(const source of ['EJC','EJP'])converted[source]=(data[source]?.rows||[]).map(r=>{
       const raw=String(r.originalCurrency||'').trim(),currency=raw?(excelCurrency(raw)||(/dolar/i.test(raw)?'USD':null)):(r.c||'ARS');
-      const rate=currency==='ARS'?1:currency==='USD'?Number(state.tc):Number(state.fx?.[currency]);
+      const rate=currency==='ARS'?1:currency==='USD'?argentinaDollarRate(state.dollarQuote??null):Number(state.fx?.[currency]);
       const amount=currency==='ARS'?Number(r.imp):Number(r.originalAmount);
       if(!currency||!(rate>0)||!Number.isFinite(amount)){
         conversionWarnings.push(`${w.company.name}: ${source==='EJC'?'cobro':'pago'} ${r.doc||r.id||'sin comprobante'} sin importe original o cotización válida para ${currency||raw||'su moneda'}.`);
@@ -1920,14 +1956,14 @@ function renderPpt(){
     $('#goDat').onclick=()=>setTab('dat');$('#exPpt').onclick=()=>{loadExample('PPTO');loadExample('EJC');loadExample('EJP');renderAll()};return}
   const months=[...new Set([...P,...E].map(r=>r.mes))].sort();if(!S.pptM||!months.includes(S.pptM))S.pptM=months.includes(S.ref.slice(0,7))?S.ref.slice(0,7):months[0];
   const m=S.pptM;
-  const proj={};for(const r of flowMovs()){const k=(r.f<S.ref?S.ref:r.f).slice(0,7);if(k!==m)continue;proj[r.cat]=(proj[r.cat]||0)+ars(r)}
+  const proj={};for(const r of flowMovs()){const k=(r.f<S.ref?S.ref:r.f).slice(0,7);if(k!==m)continue;proj[r.cat]=(proj[r.cat]??0)+ars(r)}
   const sum=(L,cat)=>L.filter(r=>r.mes===m&&r.cat===cat).reduce((a,r)=>a+r.imp,0);
-  const cats=[...CATS_IN,...CATS_OUT].filter(c=>P.some(r=>r.cat===c)||E.some(r=>r.cat===c)||proj[c]);
+  const cats=[...CATS_IN,...CATS_OUT].filter(c=>P.some(r=>r.cat===c)||E.some(r=>r.cat===c)||Object.hasOwn(proj,c));
   const hasCollections=!!executedMonthRange('EJC',m,S.data.EJC.rows.filter(r=>r.mes===m)),hasPayments=!!executedMonthRange('EJP',m,S.data.EJP.rows.filter(r=>r.mes===m)),hasE=hasCollections||hasPayments;
   const partial=hasE&&(!hasCollections||!hasPayments)?`<p class="note">Ejecutado parcial: faltan ${hasCollections?'pagos':'cobros'} ejecutados para este mes. Se muestran como “Sin datos”, sin calcular su desvío.</p>`:'';
-  const rowsH=cats.map(c=>{const sg=isIn(c)?1:-1,hasCategoryData=isIn(c)?hasCollections:hasPayments;const pp=sum(P,c)*sg,ej=sum(E,c)*sg,pr=proj[c]||0;const real=hasE?(hasCategoryData?ej:null):pr;const dv=real===null?null:real-pp;const pct=dv!==null&&pp?dv/Math.abs(pp):null;
+  const rowsH=cats.map(c=>{const sg=isIn(c)?1:-1,hasCategoryData=isIn(c)?hasCollections:hasPayments;const pp=sum(P,c)*sg,ej=sum(E,c)*sg,pr=proj[c]??0;const real=hasE?(hasCategoryData?ej:null):pr;const dv=Number.isFinite(real)?real-pp:null;const pct=dv!==null&&pp?dv/Math.abs(pp):null;
     const good=dv>=0;const w=pct==null?0:Math.min(60,Math.abs(pct)*100);
-    return `<tr><td class="cat">${c}${P.some(r=>r.cat===c&&r.ej)?' <span class="chip ej">Ejemplo</span>':''}</td><td>${tM(pp)}</td><td>${tM(pr)}</td>${hasE?`<td>${hasCategoryData?tM(ej):'Sin datos'}</td>`:''}<td class="${dv===null?'':good?'pos':'neg'}">${dv===null?'–':tM(dv)}</td><td style="text-align:left"><span class="dev" style="width:${w}px;background:${good?'var(--good)':'var(--crit)'}"></span> <span class="note">${dv===null?'sin ejecutado':pct==null?'s/ppto':(pct>0?'+':'')+nf1.format(pct*100)+' %'}</span></td></tr>`}).join('');
+    return `<tr><td class="cat">${c}${P.some(r=>r.cat===c&&r.ej)?' <span class="chip ej">Ejemplo</span>':''}</td><td>${tM(pp)}</td><td>${tM(pr)}</td>${hasE?`<td>${hasCategoryData?tM(ej):'Sin datos'}</td>`:''}<td class="${dv===null?'':good?'pos':'neg'}">${dv===null?'–':tM(dv)}</td><td style="text-align:left"><span class="dev" style="width:${w}px;background:${good?'var(--good)':'var(--crit)'}"></span> <span class="note">${dv===null?(hasE?'sin ejecutado':'sin cotización'):pct==null?'s/ppto':(pct>0?'+':'')+nf1.format(pct*100)+' %'}</span></td></tr>`}).join('');
   v.innerHTML=`<div class="toolbar"><div><div class="h2">Presupuesto vs ${hasE?'ejecutado':'proyectado'}</div><div class="note">Importes en ${amountUnitLabel()} · desvío positivo = más cobro o menos pago que lo presupuestado${hasE?'':' · sin ejecutado cargado para el mes, se compara con lo proyectado'}</div></div>
    <div class="fld"><label for="pptM">Mes</label><select id="pptM">${months.map(k=>`<option value="${k}"${k===m?' selected':''}>${MES[+k.slice(5)-1]} ${k.slice(0,4)}</option>`).join('')}</select></div></div>
    ${partial}<div class="tblwrap"><table><thead><tr><th>Categoría</th><th>Presupuesto</th><th>Proyectado (ERP)</th>${hasE?'<th>Ejecutado</th>':''}<th>Desvío</th><th style="text-align:left">Desvío %</th></tr></thead><tbody>${rowsH}</tbody></table></div>
@@ -2277,7 +2313,10 @@ function workspaceSection(){
   const when=WORKSPACE.updatedAt?new Date(WORKSPACE.updatedAt).toLocaleString('es-AR'):'recién iniciado';
   return `<div class="card api-card"><div class="toolbar"><div><h2>Datos compartidos</h2><p class="sub">Parámetros, cargas, resultados y escenarios de esta instalación.</p></div><span class="api-status active">Conectado</span></div><p class="note">Último guardado: <span id="workspaceSavedAt">${esc(when)}</span>. Los cambios se guardan automáticamente. Finnegans solo se consulta al pulsar Obtener por API o Actualizar APIs.</p><div class="api-actions"><button type="button" class="btn" id="workspaceSaveNow">Guardar ahora</button><button type="button" class="btn" id="workspaceSignOut">Cerrar acceso en este navegador</button></div></div>`;
 }
-function syncReportDates(){document.querySelectorAll('[data-filter="fecha"]').forEach(input=>{input.value=input.dataset.report==='BCO'?S.ref:reportToday()})}
+function syncReportDates(){
+  document.querySelectorAll('[data-filter="fecha"]').forEach(input=>{input.value=input.dataset.report==='BCO'?S.ref:reportToday()});
+  if(WORKSPACE.started)void ensureFinnegansFx();
+}
 function reportDiagnosticsHTML(k){
   const state=REPORT_STATE[k],d=state?.diagnostics;if(!d)return '';
   let response=d.responseBody;try{response=JSON.stringify(JSON.parse(response),null,2)}catch{/* Keep truncated or non-JSON responses as text. */}
@@ -2338,6 +2377,7 @@ async function obtainReport(k){
     if(!data||data.source!==k||data.date!==filters.fecha||!Array.isArray(data.rows))throw new Error('Respuesta de reporte no válida. Se conservaron los datos anteriores.');
     if(!data.rows.length){S.data[k].lastCheck={status:'empty',at:data.date,checkedAt:new Date().toISOString()};save();state.message='La consulta no devolvió registros. Se conservaron los datos actuales; usá Quitar si querés vaciar esta fuente.';return {status:'empty'}}
     const rowsRequiringArs=k==='BCO'?[]:k==='PRV'&&AUTH.mode==='users'?data.rows.filter(row=>!Number.isFinite(row.principalAmount)):data.rows;
+    if(missingFx(rowsRequiringArs).includes('USD'))await ensureFinnegansFx();
     const withoutRate=missingFx(rowsRequiringArs);
     if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     const warnings=Array.isArray(data.warnings)?data.warnings:[];
@@ -2370,7 +2410,7 @@ async function requestFinnegansToken(e){
   const clientId=$('#apiClientId').value.trim(),secret=$('#apiClientSecret').value;
   if(!clientId||!secret.trim())return;
   FAPI.clientId=clientId;FAPI.clientSecret=secret;
-  try{await freshFinnegansToken()}catch{/* The connection panel already displays the error. */}
+  try{await freshFinnegansToken();await ensureFinnegansFx()}catch{/* The connection panel already displays the error. */}
 }
 async function currentFinnegansToken(){
   await credentialsReady;
@@ -2402,7 +2442,7 @@ async function freshFinnegansToken(){
   }catch(err){FAPI.error=true;FAPI.message=err.name==='TimeoutError'||err.name==='AbortError'?'La solicitud demoró demasiado. Intentá nuevamente.':err instanceof TypeError?'No se pudo conectar. Revisá tu conexión e intentá nuevamente.':err.message;throw new Error(FAPI.message)}
   finally{FAPI.authPending--;FAPI.busy=FAPI.authPending>0;if(S.tab==='dat')renderDat()}
 }
-const FINNEGANS_FX={busy:false,data:null,error:'',attemptedOn:''};
+const FINNEGANS_FX={busy:false,data:null,error:'',attemptedOn:'',request:null};
 const quoteFormat=new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:8});
 function consolidatedQuoteControl(companies){
   if(!companies.some(company=>company.needsQuote))return '';
@@ -2413,35 +2453,67 @@ function bindConsolidatedQuotes(view){
   const button=view.querySelector('[data-consolidated-quotes]');
   if(!button)return;
   button.onclick=loadFinnegansFx;
-  if(!FINNEGANS_FX.busy&&FINNEGANS_FX.attemptedOn!==reportToday())queueMicrotask(loadFinnegansFx);
+  if(!FINNEGANS_FX.busy&&FINNEGANS_FX.attemptedOn!==quoteCutoff())queueMicrotask(loadFinnegansFx);
 }
 function finnegansFxSection(){
-  if(AUTH.mode!=='users'||!AUTH.company)return '<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Disponible con inicio de sesión por usuario y una empresa seleccionada.</p></div>';
   const {busy,data,error}=FINNEGANS_FX;
   const status=[error,...(data?.companiesWithoutCountry||[]).map(name=>name+': sin código de país en el catálogo activo de Finnegans.')].filter(Boolean);
-  const rows=(data?.results||[]).flatMap(result=>{
+  const results=data?.results||[];
+  const extraArgentina=data?.argentina&&!results.some(result=>/^(ARG|AR)$/i.test(result.countryCode))?[data.argentina]:[];
+  const company=AUTH.company;
+  const selectedResult=company?results.find(result=>result.companies.some(entry=>entry.id===company.id)):argentinaQuote();
+  const currency=company?companyQuote(company.id,results,quoteCutoff(),null)?.rateCurrency||singleProjection().currency:'ARS';
+  const choice=S.dollarQuote?.currency===currency?S.dollarQuote:null;
+  const manual=manualDollarRate(choice,currency);
+  const erp=latestDollarQuote(selectedResult);
+  const applied=manual??erp?.rate;
+  const rows=[...results,...extraArgentina].flatMap(result=>{
     const country=esc(result.countryCode),companies=esc(result.companies.map(company=>[company.name,company.principalCurrency].filter(Boolean).join(' · ')).join(', '));
     const label=`<td>${country}</td><td>${companies}</td>`;
     if(result.error||!result.quotes.length)return [`<tr>${label}<td colspan="5">${esc(result.error||'Sin cotización para la fecha consultada.')}</td></tr>`];
     const money=value=>value===null?'–':quoteFormat.format(value);
     return result.quotes.map(quote=>`<tr>${label}<td>${fd(result.date)}</td><td>${esc(quote.effectiveDate||'–')}</td><td>${money(quote.rate)}</td><td>${money(quote.buy)}</td><td>${money(quote.sell)}</td></tr>`);
   }).join('');
-  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Consulta de Finnegans para todas las empresas activas asignadas a tu usuario. Se muestra una cotización de referencia por país.</p>
+  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Finnegans se consulta hasta el ${fd(quoteCutoff())}. Se usa la última cotización informada para cada país hasta esa fecha.</p>
     <button class="btn" type="button" id="finnegansFxFetch"${busy?' disabled':''}>${busy?'Consultando…':'Obtener cotizaciones por API'}</button>
     <div class="msg${status.length?' err':''}" role="status">${status.map(message=>`<div>${esc(message)}</div>`).join('')}</div>
-    ${rows?`<div class="tblwrap"><table><thead><tr><th>País</th><th>Empresas</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización</th><th>Compra</th><th>Venta</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}</div>`;
+    ${rows?`<div class="tblwrap"><table><thead><tr><th>País</th><th>Empresas</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización</th><th>Compra</th><th>Venta</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+    ${/^[A-Z]{3}$/.test(currency||'')&&currency!=='USD'?`<form id="dollarQuoteForm" class="ftools" style="margin-top:12px">
+      <div class="fld"><label for="dollarQuoteSource">Cotización para ${esc(company?.name||'Argentina')}</label><select id="dollarQuoteSource"><option value="erp"${manual===null?' selected':''}>Usar Finnegans</option><option value="manual"${manual!==null?' selected':''}>Usar manual</option></select></div>
+      <div class="fld"><label for="dollarQuoteManual">Cotización manual (${esc(currency)}/USD)</label><input id="dollarQuoteManual" class="num" inputmode="decimal" maxlength="28" value="${choice?.rate?esc(quoteFormat.format(choice.rate)):''}"${manual===null?' disabled':''}></div>
+      <button class="btn" type="submit">Guardar cotización</button>
+      <span class="note" id="dollarQuoteApplied">${applied>0?`Aplicada: 1 USD = ${quoteFormat.format(applied)} ${esc(currency)} · ${manual!==null?'Manual':erp.effectiveDate?'Finnegans · '+fd(erp.effectiveDate):'Finnegans · Sin fecha de vigencia informada'}`:'Sin cotización aplicable al corte.'}</span>
+      <span class="msg" id="dollarQuoteMessage" role="status"></span>
+    </form>`:''}</div>`;
 }
-async function loadFinnegansFx(){
-  if(FINNEGANS_FX.busy)return;
-  FINNEGANS_FX.busy=true;FINNEGANS_FX.attemptedOn=reportToday();FINNEGANS_FX.error='';
+async function ensureFinnegansFx(){
+  await Promise.allSettled([credentialsReady,sharedReady]);
+  if(FINNEGANS_FX.request)return FINNEGANS_FX.request;
+  if(FINNEGANS_FX.attemptedOn!==quoteCutoff()&&location.protocol!=='file:'&&(AUTH.mode==='users'||SHARED.enabled||FAPI.clientId&&FAPI.clientSecret))return loadFinnegansFx();
+}
+function loadFinnegansFx(){
+  if(FINNEGANS_FX.request)return FINNEGANS_FX.request;
+  const cutoff=quoteCutoff();
+  FINNEGANS_FX.busy=true;FINNEGANS_FX.attemptedOn=cutoff;FINNEGANS_FX.error='';
+  FINNEGANS_FX.request=(async()=>{
+    try{
+      await Promise.allSettled([credentialsReady,sharedReady]);
+      if(location.protocol==='file:')throw new Error('Abrí Cashflow en el servidor local o en su publicación para consultar Finnegans.');
+      const shared=AUTH.mode==='users'||SHARED.enabled;
+      const options=shared?{headers:workspaceHeaders()}:{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},
+        body:JSON.stringify({access_token:await currentFinnegansToken()})};
+      const response=await fetch('/api/finnegans-exchange-rates?'+new URLSearchParams({cutoff}),{...options,cache:'no-store',signal:AbortSignal.timeout(85000)});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||'No se pudieron obtener las cotizaciones.');
+      FINNEGANS_FX.data=data;
+    }catch(error){FINNEGANS_FX.error=error.name==='TimeoutError'?'La consulta de cotizaciones demoró demasiado.':error.message}
+    finally{
+      FINNEGANS_FX.busy=false;FINNEGANS_FX.request=null;renderAll();
+      if(quoteCutoff()!==cutoff)void ensureFinnegansFx();
+    }
+  })();
   if(['dat','flu','ven'].includes(S.tab))renderTab();
-  try{
-    const response=await fetch('/api/finnegans-exchange-rates',{cache:'no-store',signal:AbortSignal.timeout(85000)});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.error||'No se pudieron obtener las cotizaciones.');
-    FINNEGANS_FX.data=data;
-  }catch(error){FINNEGANS_FX.error=error.name==='TimeoutError'?'La consulta de cotizaciones demoró demasiado.':error.message}
-  finally{FINNEGANS_FX.busy=false;if(['dat','flu','ven'].includes(S.tab))renderTab()}
+  return FINNEGANS_FX.request;
 }
 function renderDat(){
   const v=$('#v-dat');
@@ -2481,6 +2553,24 @@ function renderDat(){
   }
   if($('#testSharedConnection'))$('#testSharedConnection').onclick=testSharedConnection;
   if($('#finnegansFxFetch'))$('#finnegansFxFetch').onclick=loadFinnegansFx;
+  const quoteForm=$('#dollarQuoteForm');
+  if(quoteForm){
+    const source=$('#dollarQuoteSource'),input=$('#dollarQuoteManual');
+    source.onchange=()=>{input.disabled=source.value!=='manual';if(!input.disabled)input.focus()};
+    quoteForm.onsubmit=event=>{
+      event.preventDefault();
+      const currency=AUTH.company?companyQuote(AUTH.company.id,undefined,quoteCutoff(),null)?.rateCurrency||singleProjection().currency:'ARS';
+      const text=input.value.trim(),valid=/^(?:(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,8})?|\d+\.\d{1,8})$/.test(text);
+      const rate=source.value==='manual'&&valid?num(text):S.dollarQuote?.currency===currency?S.dollarQuote.rate:null;
+      if(!currency||source.value==='manual'&&(!valid||!(rate>0)||rate>=1e12)){
+        $('#dollarQuoteMessage').textContent='Ingresá una cotización positiva válida.';
+        input.focus();return;
+      }
+      S.dollarQuote={source:source.value,rate:rate??null,currency};
+      CONS.key='';save();renderAll();
+      $('#dollarQuoteMessage').textContent='Cotización guardada.';
+    };
+  }
   if($('#workspaceSaveNow'))$('#workspaceSaveNow').onclick=()=>{WORKSPACE.dirty=true;flushWorkspaceSave()};
   if($('#workspaceSignOut'))$('#workspaceSignOut').onclick=()=>{try{sessionStorage.removeItem('cf-access-key-v1')}catch{}location.reload()};
   bindDateChangeTabs(v);
@@ -2534,13 +2624,15 @@ const num=v=>{if(typeof v==='number')return v;if(v==null)return 0;let s=String(v
 function excelCurrency(value){const v=nk(value||'ARS').replace(/ /g,'');const named={peso:'ARS',pesos:'ARS',pesosargentinos:'ARS',dolar:'USD',dolares:'USD',pesomexicano:'MXN',pesosmexicanos:'MXN',pesochileno:'CLP',pesoschilenos:'CLP',pesocolombiano:'COP',pesoscolombianos:'COP',euro:'EUR',euros:'EUR'};return named[v]||(/^[a-z]{3}$/.test(v)?v.toUpperCase():null)}
 function catOf(s){const k=nk(s);return [...CATS_IN,...CATS_OUT].find(c=>nk(c)===k)||[...CATS_IN,...CATS_OUT].find(c=>k&&(nk(c).includes(k)||k.includes(nk(c))))||null}
 function handleFile(k,file){const msg=$('#msg-'+k);if(!file)return;msg.className='msg';msg.textContent='Leyendo '+file.name+'…';
-  const rd=new FileReader();rd.onload=e=>{try{
+  const rd=new FileReader();rd.onload=async e=>{try{
     const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
     const raw=XLSX.utils.sheet_to_json(ws,{defval:null,raw:true});if(!raw.length)throw new Error('La hoja está vacía.');
     const rows=raw.map(o=>{const r={};for(const[a,b]of Object.entries(o))r[nk(a)]=b;return r});
     const need=(SRC[k].req||SRC[k].tpl.map(nk)).map(nk);const miss=need.filter(c=>!(c in rows[0]));
     if(miss.length)throw new Error('Faltan columnas: '+miss.join(', ')+'. Revisá que la fila 1 tenga los encabezados.');
-    const out=parse(k,rows),withoutRate=missingFx(out);if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
+    const out=parse(k,rows);
+    if(missingFx(out).includes('USD'))await ensureFinnegansFx();
+    const withoutRate=missingFx(out);if(withoutRate.length)throw new Error('La proyección requiere cotizaciones a pesos argentinos para '+withoutRate.join(', ')+'. Se conservaron los datos anteriores.');
     prepareSourceReplacement(k);S.data[k]={rows:out,orig:'Excel · '+file.name,at:reportToday()};save();renderAll();
     const m2=$('#msg-'+k);if(m2){m2.className='msg ok';m2.textContent=out.length+' registros cargados.'}
   }catch(err){const current=$('#msg-'+k)||msg;current.className='msg err';current.textContent='No se pudo cargar: '+err.message}};rd.readAsArrayBuffer(file)}
@@ -2673,7 +2765,7 @@ function renderTab(){
   ({res:renderRes,flu:renderFlu,bco:renderBankBalances,ven:renderVen,exc:renderExcludedDocuments,eje:renderExecuted,ppt:renderPpt,dat:renderDat,usr:renderUsers})[S.tab]();
 }
 function renderAll(){
-  const bank=bankBalance();$('#pRef').value=S.ref;$('#pTc').value=S.tc>0?nf1.format(S.tc):'';$('#pSaldo').value=bank?nf0.format(bank.value):S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?nf0.format(S.saldo):'';$('#pSaldo').disabled=!!bank;$('#pSaldo').title=bank?(bank.adjusted?'Saldo con ajustes manuales al ':'Saldo tomado de Finnegans al ')+fd(bank.date):'Ingresá el saldo correspondiente a la fecha de corte';$('#pHor').value=S.hor;$('#pAmounts').value=AMOUNT_UNIT;$('#pChq').checked=S.incChq;
+  const bank=bankBalance();$('#pRef').value=S.ref;$('#pSaldo').value=bank?nf0.format(bank.value):S.saldoFecha===S.ref&&(S.saldoManualSet||S.saldo)?nf0.format(S.saldo):'';$('#pSaldo').disabled=!!bank;$('#pSaldo').title=bank?(bank.adjusted?'Saldo con ajustes manuales al ':'Saldo tomado de Finnegans al ')+fd(bank.date):'Ingresá el saldo correspondiente a la fecha de corte';$('#pHor').value=S.hor;$('#pAmounts').value=AMOUNT_UNIT;$('#pChq').checked=S.incChq;
   document.querySelectorAll('#pGran button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===S.gran));
   const ex=Object.entries(S.data).filter(([k,d])=>d.rows.some(r=>r.ej)).map(([k])=>SRC[k].n);
   const no=Object.keys(S.ovr||{}).length;
@@ -2685,8 +2777,7 @@ function renderAll(){
   const cliSource=S.data.CLI;
   $('#sub').textContent=(cliSource.at?(String(cliSource.orig||'').startsWith('Excel · ')?'Excel de Clientes cargado el ':cliSource.orig==='Datos de ejemplo'?'Datos de ejemplo al ':'Saldos de Finnegans al ')+fd(cliSource.at):'Sin saldos de Finnegans')+' · fecha de corte '+fd(S.ref);
   renderTab()}
-$('#pRef').onchange=e=>{if(e.target.value){S.ref=e.target.value;save();renderAll()}};
-$('#pTc').onchange=e=>{const v=num(e.target.value);if(v>0){S.tc=v;save()}renderAll()};
+$('#pRef').onchange=e=>{if(e.target.value){S.ref=e.target.value;save();renderAll();void ensureFinnegansFx()}};
 $('#pSaldo').onchange=e=>{S.saldo=num(e.target.value);S.saldoManualSet=e.target.value.trim()!=='';S.saldoFecha=S.ref;save();renderAll()};
 $('#pHor').onchange=e=>{S.hor=+e.target.value;save();renderAll()};
 $('#pAmounts').onchange=e=>{AMOUNT_UNIT=Object.hasOwn(AMOUNT_LABELS,e.target.value)?e.target.value:'ARS';try{localStorage.setItem(AMOUNT_UNIT_KEY,AMOUNT_UNIT)}catch{}renderAll()};

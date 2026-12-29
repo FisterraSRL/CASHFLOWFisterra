@@ -16,7 +16,7 @@ function loadApp(state){
   const context=vm.createContext({
     S:state,FLOW_SELECTED:new Set(),CONS:{key:''},AUTH:{mode:'shared'},SHARED:{enabled:true,sources:{CLI:{filters:{}},CHT:{filters:{}}}},
     REPORT_STATE:{CLI:{filters:{}},CHT:{filters:{}}},location:{protocol:'https:'},D:d=>new Date(d),iso:d=>d.toISOString().slice(0,10),
-    reportToday:()=>date,fd:d=>d,missingFx:()=>[],ensureDateChanges(){},renderAll(){},renderDat(){},save(){},workspaceHeaders:()=>({}),
+    reportToday:()=>date,quoteCutoff:()=>date,fd:d=>d,missingFx:()=>[],ensureDateChanges(){},renderAll(){},renderDat(){},save(){},workspaceHeaders:()=>({}),
     SRC:{CLI:{n:'Clientes'},PRV:{n:'Proveedores'},CHP:{n:'Cheques propios'},CHT:{n:'Cheques de terceros'}},AbortSignal,
     bucket:()=> 'ATR',isIn:()=>true,
     companyQuote:()=>({currency:'ARS',rateCurrency:'ARS',rate:1}),consolidatedUsdAmount:row=>row.m,usdConversion:row=>({usd:row.m}),

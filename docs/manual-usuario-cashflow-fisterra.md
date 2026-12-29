@@ -56,7 +56,7 @@ Cada usuario debe tener su propia cuenta. La contraseña inicial se comunica por
 
 - **Fecha de corte:** punto de partida de la proyección. Si cambia, volvé a consultar el saldo bancario para esa fecha o ingresá un saldo manual correspondiente.
 - **Saldo bancos al corte:** suma de las cuentas obtenidas por API cuando la fecha coincide con el corte y existen las cotizaciones necesarias. Si no hay saldo API válido, se puede cargar uno manual.
-- **TC USD:** equivalencia de un dólar en pesos argentinos que usa la proyección. La consulta de cotizaciones de Finnegans se muestra como referencia en **Datos y fuentes**.
+- **Cotización del dólar:** en **Datos y fuentes → Cotización del dólar por país**, elegí **Usar Finnegans** o **Usar manual**, ingresá el valor si corresponde y guardá. La elección se guarda para la empresa actual. Finnegans se consulta hasta la fecha de corte y se aplica la última cotización vigente hasta esa fecha, incluso si corresponde a un día anterior. Los importes expresados en ARS usan una cotización en ARS por dólar.
 - **Horizonte:** 30 días, 90 días, 6 meses o 12 meses.
 - En **Importes detallados**, elegí **Importe con decimales**, **Importe sin decimales**, **Miles** o **Millones**. En Miles, $125.000 se muestra como 125,00 mil pesos. El navegador recuerda la opción.
 - **Agrupar por:** día, semana, mes o año para el flujo.

@@ -39,6 +39,13 @@ test('missing, stale or incompatible quotes never turn a balance into zero',()=>
   assert.equal(companyQuote('chile',undefined,'2026-12-18').rate,null);
   assert.equal(consolidatedUsdAmount({principalAmount:50,principalCurrency:'USD'},null),50);
 });
+test('uses the latest reported ERP quote at or before cutoff and honors the selected manual rate',()=>{
+  const quotes={date:today,countryCode:'CHL',companies:[{id:'chile',principalCurrency:'CLP'}],
+    quotes:[{rate:1050,effectiveDate:'18-12-2026'},{rate:900,effectiveDate:'12-12-2026'},{rate:1000,effectiveDate:'16-12-2026'}]};
+  assert.equal(companyQuote('chile',[quotes],today,{source:'erp',currency:'CLP',rate:1111}).rate,1000);
+  assert.equal(companyQuote('chile',[quotes],today,{source:'manual',currency:'CLP',rate:1111}).rate,1111);
+  assert.equal(companyQuote('chile',[quotes],today,{source:'manual',currency:'ARS',rate:1111}).rate,1000);
+});
 
 test('the audit uses the actual input and rate selected by the same conversion',()=>{
   const quote=companyQuote('chile');
@@ -119,8 +126,10 @@ test('consolidated flow converts all projected sources and adjusted opening bala
   assert.equal(flow.banks[0].conversion.source,20000);
   assert.equal(flow.movements.length,5);
   assert.equal(flow.needsQuote,false);
+  state.dollarQuote={source:'manual',rate:2000,currency:'CLP'};
+  assert.equal(context.consolidatedCompanyFlow({state,company:context.AUTH.company},['D']).opening,15.5);
   state.data.BCO.at='2026-12-16';
   const stale=context.consolidatedCompanyFlow({state,company:context.AUTH.company},['D']);
   assert.ok(Number.isNaN(stale.cells.D.closing));
-  assert.equal(stale.cells.D.in,4);
+  assert.equal(stale.cells.D.in,2);
 });
