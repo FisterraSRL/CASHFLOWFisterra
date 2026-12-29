@@ -58,8 +58,8 @@ test('new bank fields preserve principal and secondary balances without treating
    MONEDAID:16,MONEDACODIGO:'CLP',MONEDANOMBRE:'Pesos Chilenos',SALDOMONSECUNDARIA:-52390.01,SALDOMONPRINCIPAL:16868952};
  const bankCompany={name:account.EMPRESA,code:'CHILE',currency:'CLP'};
  const [row,dollars,native]=normalizeReport('BCO',[account,
-   {...account,CUENTAID:1318,CUENTA:'Cuenta USD',MONEDACODIGO:'USD',SALDOMONPRINCIPAL:900000},
-   {...account,CUENTAID:1319,CUENTA:'Otra cuenta USD',MONEDACODIGO:'USD',SaldoMonedaCuenta:1000}
+   {...account,CUENTAID:1318,CUENTA:'Cuenta USD',MONEDACODIGO:'DOLB',MONEDANOMBRE:'dolabillete',SALDOMONPRINCIPAL:900000},
+   {...account,CUENTAID:1319,CUENTA:'Otra cuenta USD',MONEDACODIGO:null,MONEDANOMBRE:'dolabillete',SaldoMonedaCuenta:1000}
  ],'2026-12-28',{bankCompany}).rows;
  assert.deepEqual([row.c,row.m,row.accountCurrency,row.principalAmount,row.secondaryAmount,row.balanceInPrincipal],
    ['CLP',16868952,'CLP',16868952,-52390.01,true]);
