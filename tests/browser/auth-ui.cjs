@@ -7,6 +7,8 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
   const second={id:'a0000000-0000-4000-8000-000000000002',code:'EMPRE02',name:'FISTERRA CHILE S.P.A.'};
   const user={id:'b0000000-0000-4000-8000-000000000001',name:'Administrador',email:'admin@example.com',role:'admin'};
   let revision=0,payload=null,quoteRequests=0,bankRequests=0;
+  let batchMode=false;
+  const batchRequests=[];
   const secondQuote={companyId:second.id,revision:0,quote:null};
   const server=http.createServer(async(req,res)=>{
     const json=(status,body,cookie)=>{res.writeHead(status,{'content-type':'application/json',...(cookie?{'set-cookie':cookie}:{})});res.end(JSON.stringify(body))};
@@ -36,6 +38,13 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
     if(req.url==='/api/finnegans-report'){
       let raw='';for await(const part of req)raw+=part;
       const query=JSON.parse(raw);
+      if(batchMode){
+        batchRequests.push(query);
+        if(query.refreshCompany&&query.source==='PRV')return json(502,{error:'Error simulado de Proveedores.'});
+        if(query.refreshCompany)return json(200,{status:'updated',count:1,date:query.fecha||'2026-12-28'});
+        const date=query.fecha||new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date());
+        return json(200,{source:query.source,date,rows:[]});
+      }
       assert.equal(query.source,'BCO');
       assert.equal(query.fecha,new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Buenos_Aires'}).format(new Date()));
       if(query.companyId===company.id)return json(200,{source:'BCO',date:query.fecha,rows:[]});
@@ -246,6 +255,17 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
     assert.equal(await page.locator(`[data-cons-company="${second.id}"]`).isVisible(),true);
     assert.equal(await page.locator(`[data-cons-company="${second.id}"]`).evaluate(input=>input.checked),true);
     await page.getByText('Flujo de fondos consolidado').waitFor();
+    await page.getByRole('tab',{name:'Datos y fuentes',exact:true}).click();
+    batchMode=true;
+    await page.getByRole('button',{name:'Actualizar APIs de todas las empresas',exact:true}).click();
+    await page.getByText(/Actualización finalizada: 6 fuente\(s\) actualizada\(s\), 7 sin registros y 1 con error/).waitFor();
+    assert.equal(await page.locator('#authSwitchCompany').inputValue(),company.id);
+    assert.equal(batchRequests.length,14);
+    assert.deepEqual(batchRequests.slice(0,7).map(query=>query.companyId),Array(7).fill(undefined));
+    assert.deepEqual(batchRequests.slice(7).map(query=>query.companyId),Array(7).fill(second.id));
+    assert.deepEqual(batchRequests.slice(7).map(query=>query.source),['BCO','CLI','PRV','CHP','CHT','EJC','EJP']);
+    assert.equal(batchRequests[0].fecha,batchRequests[7].fecha);
+    assert.match(await page.locator('#v-dat').innerText(),/FISTERRA CHILE S\.P\.A\. · Proveedores: Error simulado/);
     const onboarding=await browser.newContext({viewport:{width:1280,height:850}});
     await onboarding.addCookies([{name:'cashflow_no_company',value:'1',url:`http://127.0.0.1:${server.address().port}`}]);
     const adminPage=await onboarding.newPage();await adminPage.goto(`http://127.0.0.1:${server.address().port}`);

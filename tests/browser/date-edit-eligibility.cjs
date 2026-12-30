@@ -37,22 +37,31 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     for(const id of ['CLI-without-id','CHP-without-id','CHT-without-id']){
       assert.equal(await page.locator(`tr.doc input.dch[data-id="${id}"]`).count(),0,id);
     }
-    assert.equal(await page.locator('input.dch[data-all]').count(),2);
-    const bulk=page.getByLabel('Nueva fecha para documentos seleccionados de Cliente mixto',{exact:true});
+    const bulk=page.getByLabel('Mover seleccionados al',{exact:true});
+    assert.equal(await bulk.count(),1);
+    assert.equal(await page.locator('tr.doc.tools').count(),0);
     assert.equal(await bulk.isDisabled(),true);
     const first=page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 1',exact:true});
     const second=page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 4',exact:true});
+    const supplier=page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 3',exact:true});
+    await page.getByRole('checkbox',{name:'Seleccionar comprobante Factura 2',exact:true}).check();
+    assert.equal(await bulk.isDisabled(),true);
     await first.check();
     await second.check();
+    await supplier.check();
+    await page.getByRole('button',{name:'Ocultar documentos de Proveedor',exact:true}).click();
     await bulk.fill('2026-11-25');
-    assert.deepEqual(await page.evaluate(()=>({...S.ovr})),{'CLI-with-id':'2026-11-25','CLI-second-id':'2026-11-25'});
+    assert.deepEqual(await page.evaluate(()=>({...S.ovr})),{'CLI-with-id':'2026-11-25','CLI-second-id':'2026-11-25','PRV-with-id':'2026-11-25'});
     assert.equal(await page.locator('#v-flu input[data-id="CLI-third-id"]').inputValue(),'2026-11-20');
-    assert.equal(await page.locator('#v-flu input[data-id="PRV-with-id"]').inputValue(),'2026-11-20');
+    await page.getByRole('button',{name:'Ver documentos de Proveedor',exact:true}).click();
+    assert.equal(await page.locator('#v-flu input[data-id="PRV-with-id"]').inputValue(),'2026-11-25');
     assert.equal(await page.locator('#v-flu input[data-doc-select]:checked, #v-flu input[data-ok]:checked').count(),0);
     assert.equal(await bulk.isDisabled(),true);
     await second.check();
+    await supplier.check();
     await page.getByRole('button',{name:'Restablecer seleccionados',exact:true}).click();
     assert.equal(await second.isChecked(),false);
+    assert.equal(await supplier.isChecked(),false);
     assert.deepEqual(await page.evaluate(()=>Object.keys(S.ovr).sort()),['CLI-with-id']);
     await page.evaluate(()=>{
       setDate('CLI-without-id','2026-11-26');

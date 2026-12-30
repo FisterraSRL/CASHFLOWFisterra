@@ -177,6 +177,42 @@ test('bank balances may be requested for another assigned company at the request
   assert.deepEqual(queried,[[['PARAMETER_FechaCorte',date],['PARAMETER_Empresa',other.code]]]);
   assert.deepEqual(result.body.rows.map(row=>[row.company,row.m]),[[other.name,6000]]);
 });
+test('background refresh uses the assigned company filters and preserves its other settings',async t=>{
+  const priorRead=readWorkspace,priorSaved=saved,priorAccessible=accessible;
+  t.after(()=>{readWorkspace=priorRead;saved=priorSaved;accessible=priorAccessible});
+  accessible=[own,other];
+  const changedDate='2026-12-10';
+  const prior={version:1,filters:{CLI:{cuenta:'CLIENTES-02'}},state:{
+    data:{CLI:{rows:[{id:'CLI-old',asientoItemId:99}]},PPTO:{rows:[{imp:1500}]}},
+    ovr:{'CLI-old':changedDate,'PRV-other':'2026-12-01'},dateChanges:{'CLI|99':{date:changedDate}},
+    dollarQuote:{source:'manual',currency:'CLP',rate:950},excludedDocuments:[{key:'excluded'}]
+  }};
+  readWorkspace=async id=>{assert.equal(id,other.id);return {revision:4,payload:prior}};
+  let empty=false;
+  const queries=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    const query=new URL(url).searchParams;
+    queries.push([query.get('PARAMWEBREPORT_Empresa'),query.get('PARAMWEBREPORT_cuenta')]);
+    const row={ORGANIZACION:'Cliente',DOCUMENTO:'FV-1',FECHA:'2026-11-01',FECHAVTO:'2026-11-20',IMPORTEMONPPAL:100,MONEDA:'Pesos',ASIENTOITEMID:99};
+    return Response.json(empty?[]:[{...row,EMPRESA:other.name},{...row,EMPRESA:own.name}]);
+  });
+  const request={source:'CLI',companyId:other.id,refreshCompany:true,filters:{cuenta:'IGNORAR'}};
+  assert.equal((await call(reportHandler,'POST',{...request,companyId:'unassigned'})).statusCode,403);
+  assert.equal((await call(reportHandler,'POST',{...request,companyId:own.id})).statusCode,400);
+  const updated=await call(reportHandler,'POST',request);
+  assert.equal(updated.statusCode,200);
+  assert.equal(updated.body.status,'updated');assert.equal(updated.body.count,1);
+  assert.equal(seenCompanyId,other.id);assert.deepEqual(queries,[[other.code,'CLIENTES-02']]);
+  const [row]=saved.state.data.CLI.rows;
+  assert.equal(row.company,other.name);assert.equal(row.asientoItemId,99);
+  assert.deepEqual(saved.state.ovr,{[row.id]:changedDate,'PRV-other':'2026-12-01'});
+  assert.deepEqual({...saved.state,data:prior.state.data,ovr:prior.state.ovr},prior.state);
+  assert.deepEqual(saved.filters,prior.filters);
+  empty=true;
+  assert.equal((await call(reportHandler,'POST',request)).body.status,'empty');
+  assert.deepEqual(saved.state.data.CLI.rows,prior.state.data.CLI.rows);
+  assert.equal(saved.state.data.CLI.lastCheck.status,'empty');
+});
 test('Chilean supplier balances retain their principal currency from the company catalog',async t=>{
   t.mock.method(globalThis,'fetch',async url=>{
     if(url.pathname==='/api/empresaSucursal/list')return Response.json([

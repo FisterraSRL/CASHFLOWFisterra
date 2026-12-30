@@ -4,7 +4,7 @@ const {reportDiagnostics}=require('../lib/finnegans-diagnostics.cjs');
 const {sharedConfig,sharedToken}=require('../lib/finnegans-shared.cjs');
 const {authorize}=require('../lib/workspace-auth.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
-const {readCompanyWorkspace}=require('../lib/company-workspace.cjs');
+const {readCompanyWorkspace,writeCompanyWorkspace}=require('../lib/company-workspace.cjs');
 const {fetchCompanyCatalog,companyCurrencyMetadata,companyReportId}=require('../lib/finnegans-companies.cjs');
 const companyName=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('es-AR');
 
@@ -20,16 +20,20 @@ module.exports=async function handler(req,res){
   let body=req.body;
   try{if(typeof body==='string'){if(Buffer.byteLength(body)>24000)throw new Error();body=JSON.parse(body)}}catch{return res.status(400).json({error:'La solicitud no contiene JSON válido.'})}
   const userMode=usersEnabled();
+  const refresh=body?.refreshCompany===true;
   let company=req.cashflowAuth?.company;
+  if(refresh&&(!userMode||typeof body.companyId!=='string'||body.companyId===company?.id))return res.status(400).json({error:'Indicá otra empresa habilitada para actualizar sus datos.'});
   if(body?.companyId!==undefined){
-    if(!userMode||body.source!=='BCO')return res.status(400).json({error:'Solo se puede indicar otra empresa al consultar saldos bancarios.'});
+    if(!userMode||(!refresh&&body.source!=='BCO'))return res.status(400).json({error:'Solo se puede indicar otra empresa para actualizar sus fuentes o consultar saldos bancarios.'});
     company=req.cashflowAuth.companies.find(entry=>entry.id===body.companyId);
     if(!company)return res.status(403).json({error:'No tenés acceso a esta empresa.'});
   }
   const shared=userMode||body?.shared===true,config=shared?sharedConfig():null;
+  let workspace;
   if(userMode&&Object.hasOwn(REPORTS,body?.source)){
     try{
-      const workspace=await readCompanyWorkspace(company.id),saved=workspace.payload?.filters?.[body.source]||{};
+      workspace=await readCompanyWorkspace(company.id);
+      const saved=workspace.payload?.filters?.[body.source]||{};
       const filters=Object.fromEntries(REPORTS[body.source].fields.filter(key=>typeof saved[key]==='string').map(key=>[key,saved[key]]));
       config.sources[body.source]={filters:{...(config.sources[body.source]?.filters||{}),...filters}};
     }catch{return res.status(503).json({error:'No se pudieron leer los filtros guardados de esta empresa.'})}
@@ -119,6 +123,34 @@ module.exports=async function handler(req,res){
       }
     }
     if(Buffer.byteLength(JSON.stringify({...normalized,diagnostics}))>4*1024*1024)return fail(413,'El reporte es demasiado grande. Acotá los filtros.');
+    if(refresh){
+      const previous=workspace.payload||{version:1,state:{data:{}},filters:{}};
+      const state=previous.state,source=body.source,date=body.filters.fecha;
+      const checkedAt=new Date().toISOString(),status=normalized.rows.length?'updated':'empty',lastCheck={status,at:date,checkedAt};
+      const ovr={...state.ovr};
+      let storedSource={rows:[],...state.data[source],lastCheck};
+      if(status==='updated'){
+        const dateKeys=source==='CLI'||source==='PRV';
+        const previousDates=new Map(dateKeys?(storedSource.rows||[]).filter(row=>row.asientoItemId&&ovr[row.id]).map(row=>[String(row.asientoItemId),ovr[row.id]]):[]);
+        for(const id of Object.keys(ovr))if(id.startsWith(source+'-'))delete ovr[id];
+        for(const row of normalized.rows){
+          row.company=company.name;
+          if(!dateKeys||!row.asientoItemId)continue;
+          const item=String(row.asientoItemId),date=state.dateChanges?.[source+'|'+item]?.date||previousDates.get(item);
+          if(date&&date!==row.f)ovr[row.id]=date;
+        }
+        for(const row of normalized.applications||[])row.company=company.name;
+        const extra=normalized.applications?{applications:normalized.applications,summary:normalized.summary,period:normalized.period}:{};
+        storedSource={rows:normalized.rows,orig:'Finnegans · API',at:date,queriedAt:checkedAt,lastCheck,filters:body.filters,warnings:normalized.warnings,...extra};
+      }
+      const payload={...previous,state:{...state,ovr,data:{...state.data,[source]:storedSource}}};
+      if(storedSource.rows.length>20000||Buffer.byteLength(JSON.stringify(payload))>3*1024*1024)return fail(413,'Los datos exceden el límite de almacenamiento. Se conservaron los datos anteriores.');
+      try{
+        const saved=await writeCompanyWorkspace(company.id,workspace.revision,payload);
+        if(!saved)return fail(409,'La empresa cambió durante la consulta. Reintentá para conservar esos cambios.');
+      }catch{return fail(503,'No se pudo guardar el reporte. Se conservaron los datos anteriores.');}
+      return res.status(200).json({status,count:normalized.rows.length,date});
+    }
     return res.status(200).json({...normalized,source:body.source,date:body.filters.fecha,diagnostics});
   }catch(error){
     if(error.name==='TimeoutError'||error.name==='AbortError')return res.status(504).json({error:'La consulta a Finnegans demoró demasiado. Acotá los filtros e intentá nuevamente.'});

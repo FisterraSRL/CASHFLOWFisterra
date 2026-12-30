@@ -1,6 +1,6 @@
 # Manual de uso de Cashflow Fisterra
 
-**Versión de la aplicación:** 1.0.38
+**Versión de la aplicación:** 1.0.73
 
 **Fecha del manual:** 25 de noviembre de 2026
 
@@ -74,7 +74,7 @@ Muestra saldo bancario, cobros y pagos próximos, atrasado neto, saldo mínimo p
 
 Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra **Comprobante** y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá **Excluir seleccionados** para retirar sus importes de la proyección.
 
-Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas, marcá los documentos de la organización y usá **Mover seleccionados al**. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.
+Solo los documentos de Clientes y Proveedores que tengan `AsientoItemID` permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas juntas, marcá los comprobantes de las organizaciones que quieras y usá **Mover seleccionados al** arriba de la grilla. Al aplicar el cambio se limpia la selección. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.
 
 ### Saldos bancarios
 
@@ -116,6 +116,7 @@ Cada fuente tiene su propia tarjeta. Las principales son **Saldo de bancos**, **
 
 - **Obtener por API:** consulta una fuente. Sus filtros se guardan por empresa; el código de empresa lo incorpora la aplicación según la empresa seleccionada.
 - **Actualizar APIs:** consulta consecutivamente las fuentes API configuradas. Al terminar, revisá el resultado individual y **Estado de los datos**. Una fuente fallida conserva los datos anteriores; el conjunto puede mezclar fechas.
+- **Actualizar APIs de todas las empresas:** consulta esas fuentes para cada empresa asignada a tu usuario con los filtros guardados de cada una. La empresa activa sigue seleccionada. El resultado identifica la empresa y la fuente de cada consulta.
 - **Subir Excel:** carga la fuente desde un archivo compatible. **Quitar** elimina la carga de esa tarjeta; verificá la empresa actual antes de usarlo.
 - **Cotización del dólar por país:** pulsá **Obtener cotizaciones por API** para consultar Finnegans para todas las empresas activas asignadas a tu usuario. La consulta usa la fecha del día y agrupa las empresas que comparten país.
 - **Saldo de bancos:** muestra cuenta, banco, moneda y saldo. Consultalo de nuevo al cambiar la fecha de corte. La conciliación bancaria se verifica aparte.

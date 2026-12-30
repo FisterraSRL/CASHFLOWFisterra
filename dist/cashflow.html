@@ -262,12 +262,12 @@ tr.doc td:first-child{background:var(--panel);padding-left:42px;min-width:340px;
 .doc-number{font-weight:650;color:var(--ink)}
 .flow-bulk{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;font-size:12px;color:var(--ink2)}
 .flow-bulk .btn{min-height:30px;padding:4px 9px;font-size:11px}
+.flow-bulk input.dch{min-height:30px;padding:4px 8px;font-size:12px}
 .dd2{color:var(--muted);white-space:nowrap;font-size:11px}
 input.dch{font:inherit;font-size:11px;padding:1px 4px;border:1px solid var(--line);border-radius:3px;background:var(--panel2);color:var(--ink)}
 .li .dd input.dch{font-size:12px}
 .dd2{display:inline-flex;align-items:center;gap:6px}
 .doc .dd2{flex:none}
-.mv{justify-content:flex-start!important;align-items:center;font-size:11px;color:var(--muted)}
 tr.doc.mod td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 tr.memo td{font-size:12.5px;background:var(--panel)}
 .ol span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:250px}
@@ -414,7 +414,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.72">v1.0.72</span>
+    <span class="app-version" aria-label="Versión 1.0.73">v1.0.73</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 100" role="img" aria-label="Fisterra">
   <title>Fisterra — lockup horizontal</title>
@@ -485,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <a href="#manual-section-7" data-manual-target="manual-section-7">7. Datos y fuentes</a>
 <a href="#manual-section-8" data-manual-target="manual-section-8">8. Rutina recomendada y problemas frecuentes</a>
 <a href="#manual-section-9" data-manual-target="manual-section-9">9. Preguntas frecuentes</a></nav><article class="manual-content" id="manualContent"><h1>Manual de uso de Cashflow Fisterra</h1>
-<p><strong>Versión de la aplicación:</strong> 1.0.72</p>
+<p><strong>Versión de la aplicación:</strong> 1.0.73</p>
 <p><strong>Fecha del manual:</strong> 25 de noviembre de 2026</p>
 <p><strong>Acceso:</strong> <a href="https://cashflowfisterra.vercel.app/" target="_blank" rel="noopener noreferrer">https://cashflowfisterra.vercel.app/</a></p>
 <p>Este manual explica el uso diario de Cashflow Fisterra y las tareas del usuario administrador. La aplicación guarda datos y parámetros por empresa. Las consultas a Finnegans se ejecutan cuando el usuario las solicita.</p>
@@ -543,7 +543,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <p>Muestra saldo bancario, cobros y pagos próximos, atrasado neto, saldo mínimo proyectado, alertas y mayores pagos. Los indicadores de capital de trabajo usan los datos disponibles. <strong>Días en la calle</strong> mide la antigüedad ponderada de facturas pendientes; no equivale al DSO. DSO, DPO y solvencia requieren ventas, compras o balance cuando la aplicación los indique.</p>
 <h3>Flujo de fondos</h3>
 <p>Presenta ingresos, egresos y saldos por período. Desplegá una categoría para ver organizaciones y sus comprobantes. En facturas se muestra <strong>Comprobante</strong> y en cheques, el número de cheque. Las casillas empiezan desmarcadas y sirven para elegir documentos. Usá <strong>Excluir seleccionados</strong> para retirar sus importes de la proyección.</p>
-<p>Solo los documentos de Clientes y Proveedores que tengan <code>AsientoItemID</code> permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas, marcá los documentos de la organización y usá <strong>Mover seleccionados al</strong>. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.</p>
+<p>Solo los documentos de Clientes y Proveedores que tengan <code>AsientoItemID</code> permiten modificar la fecha. Los cheques y los documentos sin ese identificador muestran la fecha sin editor. Para cambiar varias fechas juntas, marcá los comprobantes de las organizaciones que quieras y usá <strong>Mover seleccionados al</strong> arriba de la grilla. Al aplicar el cambio se limpia la selección. Cada modificación queda guardada como cambio pendiente para su envío a Finnegans.</p>
 <h3>Saldos bancarios</h3>
 <p>El <strong>Saldo inicial</strong> del flujo muestra el desglose por banco al corte. Consultá <strong>Saldo de bancos</strong> en <strong>Datos y fuentes</strong> para cargar las cuentas de esa fecha. En <strong>Saldos bancarios</strong> podés comparar el saldo del ERP con el aplicado a la proyección. Para ajustar una cuenta, ingresá el importe en su moneda y pulsá <strong>Aplicar</strong>. El ajuste queda guardado para esa cuenta y fecha de corte en Cashflow. Pulsá <strong>Usar ERP</strong> para volver al saldo informado por Finnegans.</p>
 <h3>Vencimientos</h3>
@@ -572,6 +572,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
 <ul>
 <li><strong>Obtener por API:</strong> consulta una fuente. Sus filtros se guardan por empresa; el código de empresa lo incorpora la aplicación según la empresa seleccionada.</li>
 <li><strong>Actualizar APIs:</strong> consulta consecutivamente las fuentes API configuradas. Al terminar, revisá el resultado individual y <strong>Estado de los datos</strong>. Una fuente fallida conserva los datos anteriores; el conjunto puede mezclar fechas.</li>
+<li><strong>Actualizar APIs de todas las empresas:</strong> consulta esas fuentes para cada empresa asignada a tu usuario con los filtros guardados de cada una. La empresa activa sigue seleccionada. El resultado identifica la empresa y la fuente de cada consulta.</li>
 <li><strong>Subir Excel:</strong> carga la fuente desde un archivo compatible. <strong>Quitar</strong> elimina la carga de esa tarjeta; verificá la empresa actual antes de usarlo.</li>
 <li><strong>Cotización del dólar por país:</strong> pulsá <strong>Obtener cotizaciones por API</strong> para consultar Finnegans para todas las empresas activas asignadas a tu usuario. La consulta usa la fecha del día y agrupa las empresas que comparten país.</li>
 <li><strong>Saldo de bancos:</strong> muestra cuenta, banco, moneda y saldo. Consultalo de nuevo al cambiar la fecha de corte. La conciliación bancaria se verifica aparte.</li>
@@ -1664,8 +1665,6 @@ function renderFlu(){
     for(const[p,o]of show){const k=cat+'|'+p,i=orgRows.push({cat,p,o,k})-1,oo=!!S.expO[k];
       h+=`<tr class="org"><td><div class="ol"><button class="tg tg2" data-to="${i}" aria-expanded="${oo}" aria-label="${oo?'Ocultar':'Ver'} documentos de ${esc(p)}">${oo?'▾':'▸'}</button><input type="checkbox" data-ok="${i}" aria-label="Seleccionar documentos de ${esc(p)}"><span title="${esc(p)} · ${o.n} comprobantes">${esc(p)}</span><span class="cnt">${o.n}</span></div></td>${F.cols.map(c=>{const x=o.cols[c];if(x&&showAmount(x.v))return `<td class="clk${atr(c)}" tabindex="0" data-oi="${i}" data-c="${c}">${tM(x.v)}</td>`;return `<td class="z${atr(c)}">–</td>`}).join('')}<td>${tM(o.t)}</td></tr>`;
       if(oo){const docs=F.cols.flatMap(c=>(o.cols[c]?.items||[]).map(r=>[c,r])).sort((a,b)=>a[1].f<b[1].f?-1:a[1].f>b[1].f?1:0);
-        const movable=docs.filter(([,r])=>canMoveDate(r)),anyMod=movable.some(([,r])=>r.fo0);
-        if(movable.length)h+=`<tr class="doc tools"><td><div class="dw mv"><label for="flowBulkDate-${i}">Mover seleccionados al</label><input type="date" id="flowBulkDate-${i}" class="dch" data-all="${i}" aria-label="Nueva fecha para documentos seleccionados de ${esc(p)}" disabled>${anyMod?`<button type="button" class="lnk" data-rsa="${i}" title="Restablecer seleccionados" aria-label="Restablecer seleccionados" disabled><span aria-hidden="true">↺</span> Restablecer</button>`:''}</div></td><td colspan="${F.cols.length+1}"></td></tr>`;
         for(const[c0,r]of docs){const v=amount(r),number=flowDocNumber(r),kind=r.s==='CHP'||r.s==='CHT'?'cheque':'comprobante';
           h+=`<tr class="doc${r.fo0?' mod':''}"><td><div class="dw"><input type="checkbox" class="doc-select" data-doc-select="${esc(r.id)}" aria-label="Seleccionar ${kind} ${esc(number)}"${FLOW_SELECTED.has(r.id)?' checked':''}><span class="dl" title="${esc(r.doc)} · ${esc(r.x||'')}${!balanceDocument(r)&&r.c&&r.c!=='ARS'?' · '+r.c+' '+nf0.format(r.m):''}"><span class="doc-number">${esc(number)}</span></span><span class="dd2">${r.fo0?`<s title="Vencimiento original">${fd(r.fo0)}</s>${canMoveDate(r)?`<button class="lnk" data-rs1="${esc(r.id)}" title="Volver a la fecha original" aria-label="Volver a la fecha original">↺</button>`:''}`:(r.f<S.ref?'vencido':'')}${canMoveDate(r)?`<input type="date" class="dch" data-id="${esc(r.id)}" value="${r.f}" aria-label="Vencimiento de ${esc(r.doc||'')}">`:`<span title="Sin AsientoItemID: fecha no editable">${fd(r.f)}</span>`}</span></div></td>${F.cols.map(c=>c===c0?`<td class="${atr(c).trim()}${v<0?' neg':' pos'}">${tM(v)}</td>`:`<td class="${atr(c).trim()}"></td>`).join('')}<td>${tM(v)}</td></tr>`}}}
     if(show.length<match.length)h+=`<tr class="org tools"><td><button class="lnk" data-more="${ci}">Mostrar ${match.length-show.length} más</button></td><td colspan="${F.cols.length+1}"></td></tr>`;
@@ -1681,7 +1680,7 @@ function renderFlu(){
   ${unavailableSecondary?'<p class="note" role="status">Algunos movimientos o saldos no traen un importe utilizable en la moneda secundaria.</p>':''}
   ${movements.some(row=>!Number.isFinite(principal.amount(row)))?'<p class="note" role="status">Hay documentos sin importe principal comparable. Actualizá Clientes y Proveedores.</p>':''}
   ${missingComprobante?'<p class="note" role="status">Algunas cargas anteriores no incluyen el campo Comprobante. Actualizá Clientes y Proveedores en Datos y fuentes para mostrarlo.</p>':''}
-  <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button><span class="note">Usá Excluir seleccionados para retirarlos de la proyección.</span></div>
+  <div class="flow-bulk" role="group" aria-label="Acciones sobre comprobantes seleccionados"><span id="flowSelectedCount" aria-live="polite"></span><label for="flowBulkDate">Mover seleccionados al</label><input type="date" class="dch" id="flowBulkDate" disabled><button type="button" class="btn" id="flowRestoreSelected" aria-label="Restablecer seleccionados" disabled><span aria-hidden="true">↺</span> Restablecer</button><button type="button" class="btn" id="flowExcludeDocs">Excluir seleccionados</button><button type="button" class="btn" id="flowClearSelection">Limpiar selección</button></div>
   <div class="tblwrap"><table class="flow-grid"><thead><tr>${flowConceptHeader()}${F.cols.map(c=>`<th class="${atr(c).trim()}">${hdr(c)}</th>`).join('')}<th>Total</th></tr></thead><tbody>
   ${line(flowHeading('opening','Saldo inicial'),c=>F.M[c].ini,'tot',null)}
   ${flowDetail('opening',bankOpeningRows(bank.banks,F.cols.length))}
@@ -1707,12 +1706,15 @@ function renderFlu(){
   v.querySelectorAll('td.clk[data-oi]').forEach(td=>{const go=()=>{const o=orgRows[+td.dataset.oi];openDrawer(o.p+' · '+hdr(td.dataset.c),o.o.cols[td.dataset.c].items,o.cat+' ·',{amount,currency})};td.onclick=go;td.onkeydown=e=>{if(e.key==='Enter')go()}});
   v.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const {cat:c}=categoryRows[+b.dataset.tg];S.exp[c]=b.getAttribute('aria-expanded')!=='true';saveView();renderFlu()});
   const docsOf=i=>documents(orgRows[+i].o);
-  const selectedEditableDocs=i=>docsOf(i).filter(row=>FLOW_SELECTED.has(row.id)&&canMoveDate(row));
+  const bulkDate=$('#flowBulkDate'),restoreSelected=$('#flowRestoreSelected');
   const updateSelection=()=>{
     const selected=selectedRows();
+    const editable=selected.filter(canMoveDate);
     $('#flowSelectedCount').textContent=`${selected.length} seleccionado${selected.length===1?'':'s'}`;
     $('#flowExcludeDocs').disabled=!selected.length;
     $('#flowClearSelection').disabled=!selected.length;
+    bulkDate.disabled=!editable.length;
+    restoreSelected.disabled=!editable.some(row=>row.fo0);
     v.querySelectorAll('[data-doc-select]').forEach(input=>{input.checked=FLOW_SELECTED.has(input.dataset.docSelect)});
     v.querySelectorAll('[data-ok]').forEach(input=>{
       const rows=docsOf(input.dataset.ok);
@@ -1720,23 +1722,15 @@ function renderFlu(){
       input.checked=count===rows.length;
       input.indeterminate=count>0&&count<rows.length;
     });
-    v.querySelectorAll('[data-all]').forEach(input=>{input.disabled=!selectedEditableDocs(input.dataset.all).length});
-    v.querySelectorAll('[data-rsa]').forEach(button=>{button.disabled=!selectedEditableDocs(button.dataset.rsa).some(row=>row.fo0)});
   };
   v.querySelectorAll('[data-doc-select]').forEach(input=>input.onchange=()=>{if(input.checked)FLOW_SELECTED.add(input.dataset.docSelect);else FLOW_SELECTED.delete(input.dataset.docSelect);updateSelection()});
   $('#flowExcludeDocs').onclick=()=>{const rows=selectedRows();FLOW_SELECTED.clear();excludeDocuments(rows);$('#excludedDocumentsTab').focus()};
   $('#flowClearSelection').onclick=()=>{FLOW_SELECTED.clear();updateSelection()};
   updateSelection();
   v.querySelectorAll('input.dch[data-id]').forEach(e=>e.onchange=()=>{applyDateChanges([[e.dataset.id,e.value||null]])});
-  v.querySelectorAll('input.dch[data-all]').forEach(input=>input.onchange=()=>{
-    const rows=selectedEditableDocs(input.dataset.all);
-    if(input.value&&rows.length)applyDateChanges(rows.map(row=>[row.id,input.value]));
-  });
+  bulkDate.onchange=()=>{if(bulkDate.value&&bulkDate.validity.valid)applyDateChanges(selectedRows().filter(canMoveDate).map(row=>[row.id,bulkDate.value]))};
   v.querySelectorAll('[data-rs1]').forEach(b=>b.onclick=()=>applyDateChanges([[b.dataset.rs1,null]]));
-  v.querySelectorAll('[data-rsa]').forEach(button=>button.onclick=()=>{
-    const rows=selectedEditableDocs(button.dataset.rsa).filter(row=>row.fo0);
-    if(rows.length)applyDateChanges(rows.map(row=>[row.id,null]));
-  });
+  restoreSelected.onclick=()=>applyDateChanges(selectedRows().filter(row=>row.fo0&&canMoveDate(row)).map(row=>[row.id,null]));
   v.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const k=orgRows[+b.dataset.to].k;S.expO[k]=!S.expO[k];saveView();renderFlu()});
   const selectDocuments=(rows,checked)=>{
     for(const row of rows)if(checked)FLOW_SELECTED.add(row.id);else FLOW_SELECTED.delete(row.id);
@@ -2280,11 +2274,29 @@ async function sendPendingDates(){
 }
 function configuredApiSources(){return Object.keys(REPORT_FIELDS).filter(k=>!SHARED.enabled||!!SHARED.sources[k])}
 function batchSection(){
-  const sources=configuredApiSources(),blocked=API_BATCH.busy||FAPI.busy||Object.values(REPORT_STATE).some(s=>s.busy);
-  return `<div class="card" style="margin-bottom:16px"><div class="toolbar"><div><h2>Actualizar fuentes por API</h2><p class="note">${sources.length?'Fuentes: '+esc(sources.map(k=>SRC[k].n).join(', '))+'.':'No hay fuentes API habilitadas.'} Se usan los parámetros guardados de cada origen y un token vigente, que se renueva cuando hace falta.</p></div><button type="button" class="btn pri" id="updateAllApis"${blocked?' disabled':''}>${API_BATCH.busy?'Actualizando APIs…':'Actualizar APIs'}</button></div><div class="msg${API_BATCH.error?' err':''}" role="status" aria-live="polite">${esc(API_BATCH.message)}</div>${API_BATCH.results.length?`<ul class="note">${API_BATCH.results.map(r=>`<li><b>${esc(SRC[r.k].n)}:</b> ${esc(r.message)}</li>`).join('')}</ul>`:''}</div>`;
+  const sources=configuredApiSources(),blocked=API_BATCH.busy||DATE_SEND.busy||FAPI.busy||Object.values(REPORT_STATE).some(s=>s.busy);
+  const multiple=AUTH.mode==='users'&&AUTH.companies.length>1;
+  return `<div class="card" style="margin-bottom:16px"><div class="toolbar"><div><h2>Actualizar fuentes por API</h2><p class="note">${sources.length?'Fuentes: '+esc(sources.map(k=>SRC[k].n).join(', '))+'.':'No hay fuentes API habilitadas.'} Se usan los parámetros guardados de cada empresa. ${multiple?'La actualización conjunta incluye las '+AUTH.companies.length+' empresas asignadas a tu usuario.':''}</p></div><div class="api-actions"><button type="button" class="btn${multiple?'':' pri'}" id="updateAllApis"${blocked?' disabled':''}>${multiple?'Actualizar APIs de esta empresa':API_BATCH.busy?'Actualizando APIs…':'Actualizar APIs'}</button>${multiple?`<button type="button" class="btn pri" id="updateCompaniesApis"${blocked?' disabled':''}>Actualizar APIs de todas las empresas</button>`:''}</div></div><div class="msg${API_BATCH.error?' err':''}" role="status" aria-live="polite">${esc(API_BATCH.message)}</div>${API_BATCH.results.length?`<ul class="note">${API_BATCH.results.map(r=>`<li><b>${esc((r.company?r.company.name+' · ':'')+SRC[r.k].n)}:</b> ${esc(r.message)}</li>`).join('')}</ul>`:''}</div>`;
 }
-async function updateAllApis(){
-  if(API_BATCH.busy||FAPI.busy||Object.values(REPORT_STATE).some(s=>s.busy))return;
+async function refreshOtherCompanyReport(k,company,cutoff){
+  const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},
+    body:JSON.stringify({source:k,companyId:company.id,refreshCompany:true,...(k==='BCO'?{fecha:cutoff}:{})}),cache:'no-store',signal:AbortSignal.timeout(65000)});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!['updated','empty'].includes(data?.status))throw new Error(data?.error||'No se pudo actualizar esta fuente.');
+  return {status:data.status,message:data.status==='empty'?'Sin registros. Se conservaron los datos anteriores.':`${data.count} registros guardados al ${fd(data.date)}.`};
+}
+async function flushReportWorkspace(){
+  const deadline=Date.now()+30000;
+  while(WORKSPACE.busy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+  if(WORKSPACE.busy)return false;
+  await flushWorkspaceSave();
+  return WORKSPACE.mode==='ready'&&!WORKSPACE.dirty;
+}
+async function updateAllApis(allCompanies=false){
+  if(API_BATCH.busy||DATE_SEND.busy||FAPI.busy||Object.values(REPORT_STATE).some(s=>s.busy))return;
+  const active=AUTH.company,cutoff=S.ref;
+  const companies=allCompanies&&AUTH.mode==='users'?[active,...AUTH.companies.filter(c=>c.id!==active.id)]:[null];
+  const companySelector=$('#authSwitchCompany');if(companySelector)companySelector.disabled=true;
   API_BATCH.busy=true;API_BATCH.error=false;API_BATCH.results=[];API_BATCH.message='Preparando actualización…';renderDat();
   try{
     await Promise.all([credentialsReady,sharedReady]);
@@ -2292,19 +2304,21 @@ async function updateAllApis(){
     if(location.protocol==='file:')throw new Error('Abrí la versión web para actualizar las APIs.');
     if(!sources.length)throw new Error('No hay fuentes API configuradas para actualizar.');
     if(!SHARED.enabled&&(!FAPI.clientId.trim()||!FAPI.clientSecret.trim()))throw new Error('Completá Client_ID y Client_Secret antes de actualizar las APIs.');
-    API_BATCH.results=sources.map(k=>({k,status:'pending',message:'Pendiente'}));
-    for(let i=0;i<sources.length;i++){
+    API_BATCH.results=companies.flatMap(company=>sources.map(k=>({k,company,status:'pending',message:'Pendiente'})));
+    for(let i=0;i<API_BATCH.results.length;i++){
       const result=API_BATCH.results[i];result.status='busy';result.message='Consultando…';
-      API_BATCH.message=`Actualizando ${i+1} de ${sources.length}: ${SRC[result.k].n}.`;if(S.tab==='dat')renderDat();
+      API_BATCH.message=`Actualizando ${i+1} de ${API_BATCH.results.length}: ${result.company?result.company.name+' · ':''}${SRC[result.k].n}.`;if(S.tab==='dat')renderDat();
       try{
-        const outcome=await obtainReport(result.k);result.status=outcome?.status||'error';result.message=REPORT_STATE[result.k].message||'No se pudo completar la consulta.';
+        const outcome=result.company&&result.company.id!==active.id?await refreshOtherCompanyReport(result.k,result.company,cutoff):await obtainReport(result.k,cutoff);
+        result.status=outcome?.status||'error';result.message=outcome?.message||REPORT_STATE[result.k].message||'No se pudo completar la consulta.';
         if(outcome?.authFailed){for(const pending of API_BATCH.results.slice(i+1)){pending.status='skipped';pending.message='No se consultó porque falló la autenticación con Finnegans.'}break}
-      }catch{result.status='error';result.message='No se pudo completar la consulta. Se conservaron los datos anteriores.'}
+      }catch(error){result.status='error';result.message=error.name==='TimeoutError'?'La consulta demoró demasiado. Volvé a intentar.':error instanceof TypeError?'No se pudo conectar con el servidor.':error.message}
     }
+    const unsaved=AUTH.mode==='users'&&!await flushReportWorkspace();
     const updated=API_BATCH.results.filter(r=>r.status==='updated').length,empty=API_BATCH.results.filter(r=>r.status==='empty').length,errors=API_BATCH.results.filter(r=>r.status==='error').length,skipped=API_BATCH.results.filter(r=>r.status==='skipped').length;
-    API_BATCH.error=errors>0;API_BATCH.message=`Actualización finalizada: ${updated} fuente(s) actualizada(s), ${empty} sin registros y ${errors} con error${skipped?`, ${skipped} sin consultar por falta de autenticación`:''}. Las consultas vacías o fallidas conservan los datos anteriores.`;
+    API_BATCH.error=errors>0||unsaved;API_BATCH.message=`Actualización finalizada: ${updated} fuente(s) actualizada(s), ${empty} sin registros y ${errors} con error${skipped?`, ${skipped} sin consultar por falta de autenticación`:''}. Las consultas vacías o fallidas conservan los datos anteriores.${unsaved?' Hay cambios de la empresa activa pendientes de guardar.':''}`;
   }catch(e){API_BATCH.error=true;API_BATCH.message=e.message}
-  finally{API_BATCH.busy=false;renderAll()}
+  finally{API_BATCH.busy=false;if(companySelector)companySelector.disabled=false;if(allCompanies){CONS.key='';CONS.bankLookups.clear()}renderAll()}
 }
 function persistReportFilters(){
   const filters=Object.fromEntries(Object.entries(REPORT_FIELDS).map(([k,fields])=>[k,Object.fromEntries(fields.map(([key])=>[key,REPORT_STATE[k].filters[key]||'']))]));
@@ -2348,10 +2362,10 @@ function reportOptions(k){
   };
   return `<details class="report-options"><summary>${title}</summary><div class="report-grid">${fields.map(([key,label])=>`<div class="fld"><label for="report-${k}-${key}">${label}</label>${control(key)}</div>`).join('')}</div><p class="note">Los filtros se guardan automáticamente${AUTH.mode==='users'?' para la empresa seleccionada':WORKSPACE.mode==='ready'?' para esta instalación':' en este navegador'}. ${AUTH.mode==='users'?'Empresa se toma automáticamente de la selección actual. ':''}${k==='BCO'?'La fecha del saldo se toma de la fecha de corte seleccionada arriba.':'La fecha de consulta siempre es hoy (hora de Argentina).'} Los filtros vacíos se omiten.</p>${chequeNote}${k==='EJC'||k==='EJP'?`<p class="note">Incluye todos los medios y retenciones. Las aplicaciones a facturas quedan como detalle y no se suman nuevamente al ${k==='EJP'?'pagado. El mes se determina por la fecha del movimiento de pago.':'cobrado. El mes se determina por la fecha de cobranza.'}</p>`:''}</details>`;
 }
-async function obtainReport(k){
+async function obtainReport(k,cutoff=S.ref){
   const state=REPORT_STATE[k];if(!state||state.busy)return {status:'skipped'};
   const shared=SHARED.enabled&&!!SHARED.sources[k];
-  const filters={...(shared&&AUTH.mode!=='users'?SHARED.sources[k].filters:state.filters),fecha:k==='BCO'?S.ref:reportToday()};
+  const filters={...(shared&&AUTH.mode!=='users'?SHARED.sources[k].filters:state.filters),fecha:k==='BCO'?cutoff:reportToday()};
   if(k==='EJC'||k==='EJP'){filters.fechaDesde=filters.fechaDesde||filters.fecha.slice(0,7)+'-01';filters.detallarAplicacion=filters.detallarAplicacion||'true'}
   const dt=D(filters.fecha);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(filters.fecha)||!Number.isFinite(+dt)||iso(dt)!==filters.fecha){state.error=true;state.message='Ingresá una fecha de reporte válida.';renderDat();return}
@@ -2359,16 +2373,10 @@ async function obtainReport(k){
   state.busy=true;state.error=false;state.diagnostics=null;state.message='Preparando la conexión con Finnegans…';renderDat();
   let tokenReady=shared;
   try{
-    if(AUTH.mode==='users'){
-      const deadline=Date.now()+30000;
-      while(WORKSPACE.busy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
-      if(WORKSPACE.busy)throw new Error('Los parámetros todavía se están guardando. Intentá nuevamente.');
-      await flushWorkspaceSave();
-      if(WORKSPACE.mode!=='ready'||WORKSPACE.dirty)throw new Error('No se pudieron guardar los parámetros de esta empresa. Intentá nuevamente.');
-    }
+    if(AUTH.mode==='users'&&!await flushReportWorkspace())throw new Error('No se pudieron guardar los parámetros de esta empresa. Intentá nuevamente.');
     const token=shared?null:await currentFinnegansToken();
     tokenReady=true;
-    filters.fecha=k==='BCO'?S.ref:reportToday();
+    filters.fecha=k==='BCO'?cutoff:reportToday();
     state.message=k==='BCO'?'Consultando saldo de bancos en Finnegans…':k==='EJC'?'Consultando análisis de cobranza en Finnegans…':k==='EJP'?'Consultando análisis de órdenes de pago en Finnegans…':k==='CHP'||k==='CHT'?'Consultando situación de '+SRC[k].n.toLowerCase()+' en Finnegans…':'Consultando composición de saldos en Finnegans…';if(S.tab==='dat')renderDat();
     const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},body:JSON.stringify(shared?{source:k,shared:true,...(k==='BCO'?{fecha:filters.fecha}:{})}:{source:k,access_token:token,filters}),cache:'no-store',signal:AbortSignal.timeout(shared?55000:35000)});
     const data=await response.json().catch(()=>null);
@@ -2624,7 +2632,8 @@ function renderDat(){
     if(change.lastSentDate){change.date=change.lastSentDate;change.status='sent'}else delete S.dateChanges[key];
     for(const d of Object.values(S.data))for(const r of d.rows||[])if(canMoveDate(r)&&dateChangeKey(r)===key){if(change?.lastSentDate&&change.lastSentDate!==r.f)S.ovr[r.id]=change.lastSentDate;else delete S.ovr?.[r.id]}
     save();renderAll()});
-  $('#updateAllApis').onclick=updateAllApis;
+  $('#updateAllApis').onclick=()=>updateAllApis();
+  if($('#updateCompaniesApis'))$('#updateCompaniesApis').onclick=()=>updateAllApis(true);
   v.querySelectorAll('[data-exec-results]').forEach(button=>button.onclick=()=>setTab('eje'));
   if(API_BATCH.busy)v.querySelectorAll('#finnegansForm input,#finnegansForm button,#testSharedConnection,[data-ex],#resetAll').forEach(node=>node.disabled=true);
   v.querySelectorAll('input[type=file]').forEach(i=>i.onchange=e=>handleFile(i.dataset.k,e.target.files[0]));
