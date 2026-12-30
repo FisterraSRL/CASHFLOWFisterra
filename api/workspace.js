@@ -2,7 +2,7 @@
 const {authorize,protectedDeployment}=require('../lib/workspace-auth.cjs');
 const {readWorkspace,writeWorkspace}=require('../lib/workspace-store.cjs');
 const {usersEnabled}=require('../lib/auth-session.cjs');
-const {readCompanyWorkspace,writeCompanyWorkspace}=require('../lib/company-workspace.cjs');
+const {readCompanyWorkspace,writeCompanyWorkspace,readCompanyDollarQuotes}=require('../lib/company-workspace.cjs');
 
 const SOURCES=new Set(['BCO','CLI','PRV','CHP','CHT','PRE','LEA','ARCA','PPTO','EJC','EJP']);
 const MAX_BYTES=3*1024*1024;
@@ -23,17 +23,16 @@ function validBankOverrides(overrides,companyNames){
   return true;
 }
 
+function validDollarQuote(quote){
+  return !!quote&&['erp','manual'].includes(quote.source)&&typeof quote.currency==='string'&&/^[A-Z]{3}$/.test(quote.currency)&&
+    (quote.rate===null?quote.source==='erp':Number.isFinite(quote.rate)&&quote.rate>0&&quote.rate<1e12);
+}
 function validPayload(payload){
   if(!payload||typeof payload!=='object'||Array.isArray(payload)||payload.version!==1)return false;
   const state=payload.state,filters=payload.filters;
   if(!state||typeof state!=='object'||Array.isArray(state)||!state.data||typeof state.data!=='object'||Array.isArray(state.data))return false;
   if(state.bankOverrides!==undefined&&!validBankOverrides(state.bankOverrides))return false;
-  if(state.dollarQuote!==undefined){
-    const quote=state.dollarQuote;
-    if(!quote||!['erp','manual'].includes(quote.source)||!/^[A-Z]{3}$/.test(quote.currency)||
-      (quote.rate!==null&&(!Number.isFinite(quote.rate)||quote.rate<=0||quote.rate>=1e12))||
-      (quote.source==='manual'&&quote.rate===null))return false;
-  }
+  if(state.dollarQuote!==undefined&&!validDollarQuote(state.dollarQuote))return false;
   if(state.excludedDocuments!==undefined&&(!Array.isArray(state.excludedDocuments)||state.excludedDocuments.some(entry=>
     !entry||['key','document','organization','company','category','date','currency'].some(field=>typeof entry[field]!=='string')||
     !entry.key||!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||!Number.isFinite(entry.amount))))return false;
@@ -82,7 +81,15 @@ module.exports=async function handler(req,res){
   if(req.headers.origin){try{if(new URL(req.headers.origin).host!==req.headers.host)throw new Error()}catch{return res.status(403).json({error:'La solicitud debe realizarse desde esta aplicación.'})}}
   if(!usersEnabled()&&!protectedDeployment())return req.method==='GET'?res.status(200).json({mode:'local'}):res.status(503).json({error:'El almacenamiento compartido no está configurado.'});
   if(!await authorize(req,res))return;
+  const quoteSettings=new URL(req.url||'/','http://localhost').searchParams.has('dollarQuotes');
+  if(quoteSettings&&!usersEnabled())return res.status(404).json({error:'La consulta requiere acceso por usuario.'});
   if(req.method==='GET'){
+    if(quoteSettings){
+      try{
+        const companies=req.cashflowAuth.companies,found=new Map((await readCompanyDollarQuotes(companies.map(company=>company.id))).map(row=>[row.companyId,row]));
+        return res.status(200).json({companies:companies.map(company=>found.get(company.id)||{companyId:company.id,revision:0,quote:null})});
+      }catch{return res.status(503).json({error:'No se pudieron leer las cotizaciones guardadas.'})}
+    }
     try{return res.status(200).json(await(usersEnabled()?readCompanyWorkspace(req.cashflowAuth.company.id):readWorkspace()))}
     catch{return res.status(503).json({error:'No se pudo leer el almacenamiento compartido.'})}
   }
@@ -93,6 +100,22 @@ module.exports=async function handler(req,res){
   let encoded;
   try{encoded=JSON.stringify(body)}catch{return res.status(400).json({error:'Los datos no son válidos.'})}
   if(!encoded||Buffer.byteLength(encoded)>MAX_BYTES)return res.status(413).json({error:'Los datos exceden el límite de almacenamiento por operación.'});
+  if(quoteSettings){
+    const {companyId,revision,quote}=body||{};
+    const company=req.cashflowAuth.companies.find(entry=>entry.id===companyId);
+    if(!company)return res.status(403).json({error:'No tenés acceso a esta empresa.'});
+    if(!Number.isSafeInteger(revision)||revision<0||!validDollarQuote(quote)||quote.currency==='USD')return res.status(400).json({error:'La cotización enviada no es válida.'});
+    try{
+      const workspace=await readCompanyWorkspace(company.id);
+      const conflict=()=>res.status(409).json({error:'Los datos de la empresa cambiaron. Revisá el valor guardado y volvé a intentar.'});
+      if(workspace.revision!==revision)return conflict();
+      const previous=workspace.payload||{version:1,state:{data:{}},filters:{}};
+      const choice={source:quote.source,currency:quote.currency,rate:quote.rate};
+      const result=await writeCompanyWorkspace(company.id,revision,{...previous,state:{...previous.state,dollarQuote:choice}});
+      if(!result)return conflict();
+      return res.status(200).json({companyId:company.id,revision:result.revision,quote:choice});
+    }catch{return res.status(503).json({error:'No se pudo guardar la cotización de esta empresa.'})}
+  }
   if(!Number.isSafeInteger(body?.revision)||body.revision<0||!validPayload(body.payload)||usersEnabled()&&!validCompanyPayload(body.payload,req.cashflowAuth.company))return res.status(400).json({error:'El estado enviado no es válido.'});
   try{
     const result=await(usersEnabled()?writeCompanyWorkspace(req.cashflowAuth.company.id,body.revision,body.payload):writeWorkspace(body.revision,body.payload));

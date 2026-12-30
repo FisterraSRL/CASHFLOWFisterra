@@ -353,7 +353,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.71">v1.0.71</span>
+    <span class="app-version" aria-label="Versión 1.0.72">v1.0.72</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -653,6 +653,11 @@ function quoteCutoff(){
   const today=reportToday();
   return S.ref&&S.ref<today?S.ref:today;
 }
+function quoteEffectiveDate(raw){
+  const isoDate=raw?.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+  const localDate=raw?.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+  return isoDate?`${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`:localDate?`${localDate[3]}-${localDate[2]}-${localDate[1]}`:null;
+}
 function latestDollarQuote(result,cutoff=quoteCutoff()){
   if(result?.date!==cutoff)return null;
   let latest='',rates=new Set();
@@ -662,9 +667,7 @@ function latestDollarQuote(result,cutoff=quoteCutoff()){
     if(!Number.isFinite(value)||value<=0)continue;
     const raw=row.effectiveDate||'';
     if(!raw){undated.add(value);continue}
-    const isoDate=raw.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
-    const localDate=raw.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
-    const date=isoDate?`${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`:localDate?`${localDate[3]}-${localDate[2]}-${localDate[1]}`:'';
+    const date=quoteEffectiveDate(raw);
     if(!date||date>cutoff||date<latest)continue;
     const parsed=new Date(date+'T00:00:00Z');
     if(!Number.isFinite(+parsed)||parsed.toISOString().slice(0,10)!==date)continue;
@@ -2249,6 +2252,41 @@ async function freshFinnegansToken(){
   finally{FAPI.authPending--;FAPI.busy=FAPI.authPending>0;if(S.tab==='dat')renderDat()}
 }
 const FINNEGANS_FX={busy:false,data:null,error:'',attemptedOn:'',request:null};
+const DOLLAR_SETTINGS={rows:null,loading:false,error:'',drafts:new Map(),saving:new Set(),messages:new Map()};
+async function loadDollarSettings(){
+  if(AUTH.mode!=='users'||DOLLAR_SETTINGS.loading)return;
+  DOLLAR_SETTINGS.loading=true;
+  DOLLAR_SETTINGS.error='';
+  try{
+    const response=await fetch('/api/workspace?dollarQuotes',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+    const data=await response.json();
+    if(!response.ok||!Array.isArray(data.companies))throw new Error(data.error||'No se pudieron leer las cotizaciones guardadas.');
+    DOLLAR_SETTINGS.rows=new Map(data.companies.map(row=>[row.companyId,row]));
+  }catch(error){DOLLAR_SETTINGS.error=error.message}
+  finally{DOLLAR_SETTINGS.loading=false;if(S.tab==='dat')renderDat()}
+}
+async function saveDollarSettings(id,currency,source,text){
+  const active=id==='local'||id===AUTH.company?.id;
+  const saved=active?S.dollarQuote:DOLLAR_SETTINGS.rows?.get(id)?.quote;
+  const valid=/^(?:(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,8})?|\d+\.\d{1,8})$/.test(text);
+  const rate=source==='manual'&&valid?num(text):saved?.currency===currency?saved.rate:null;
+  if(source==='manual'&&(!valid||!(rate>0)||rate>=1e12))throw new Error('Ingresá una cotización positiva válida.');
+  const quote={source,rate:rate??null,currency};
+  if(active){
+    S.dollarQuote=quote;
+    if(!save()&&WORKSPACE.mode==='local')throw new Error('No se pudo guardar la cotización en este navegador.');
+    await saveDateChangesNow();
+  }else{
+    const row=DOLLAR_SETTINGS.rows.get(id);
+    const response=await fetch('/api/workspace?dollarQuotes',{method:'PUT',headers:{'content-type':'application/json'},
+      body:JSON.stringify({companyId:id,revision:row.revision,quote}),signal:AbortSignal.timeout(25000)});
+    const result=await response.json();
+    if(response.status===409)await loadDollarSettings();
+    if(!response.ok)throw new Error(result.error||'No se pudo guardar la cotización.');
+    DOLLAR_SETTINGS.rows.set(id,result);
+  }
+  CONS.key='';
+}
 const quoteFormat=new Intl.NumberFormat('es-AR',{minimumFractionDigits:2,maximumFractionDigits:8});
 function consolidatedQuoteControl(companies){
   if(!companies.some(company=>company.needsQuote))return '';
@@ -2262,35 +2300,37 @@ function bindConsolidatedQuotes(view){
   if(!FINNEGANS_FX.busy&&FINNEGANS_FX.attemptedOn!==quoteCutoff())queueMicrotask(loadFinnegansFx);
 }
 function finnegansFxSection(){
-  const {busy,data,error}=FINNEGANS_FX;
-  const status=[error,...(data?.companiesWithoutCountry||[]).map(name=>name+': sin código de país en el catálogo activo de Finnegans.')].filter(Boolean);
-  const results=data?.results||[];
-  const extraArgentina=data?.argentina&&!results.some(result=>/^(ARG|AR)$/i.test(result.countryCode))?[data.argentina]:[];
-  const company=AUTH.company;
-  const selectedResult=company?results.find(result=>result.companies.some(entry=>entry.id===company.id)):argentinaQuote();
-  const currency=company?companyQuote(company.id,results,quoteCutoff(),null)?.rateCurrency||singleProjection().currency:'ARS';
-  const choice=S.dollarQuote?.currency===currency?S.dollarQuote:null;
-  const manual=manualDollarRate(choice,currency);
-  const erp=latestDollarQuote(selectedResult);
-  const applied=manual??erp?.rate;
-  const rows=[...results,...extraArgentina].flatMap(result=>{
-    const country=esc(result.countryCode),companies=esc(result.companies.map(company=>[company.name,company.principalCurrency].filter(Boolean).join(' · ')).join(', '));
-    const label=`<td>${country}</td><td>${companies}</td>`;
-    if(result.error||!result.quotes.length)return [`<tr>${label}<td colspan="5">${esc(result.error||'Sin cotización para la fecha consultada.')}</td></tr>`];
-    const money=value=>value===null?'–':quoteFormat.format(value);
-    return result.quotes.map(quote=>`<tr>${label}<td>${fd(result.date)}</td><td>${esc(quote.effectiveDate||'–')}</td><td>${money(quote.rate)}</td><td>${money(quote.buy)}</td><td>${money(quote.sell)}</td></tr>`);
+  const {busy,data,error}=FINNEGANS_FX,results=data?.results||[];
+  const status=[error,DOLLAR_SETTINGS.error,...(data?.companiesWithoutCountry||[]).map(name=>name+': sin código de país en Finnegans.')].filter(Boolean);
+  const companies=AUTH.mode==='users'?AUTH.companies:[{id:'local',name:'Argentina'}];
+  const money=value=>Number.isFinite(value)?quoteFormat.format(value):'–';
+  const rows=companies.map(company=>{
+    const id=company.id,active=id==='local'||id===AUTH.company?.id;
+    const result=id==='local'?argentinaQuote():results.find(item=>item.companies.some(entry=>entry.id===id));
+    const saved=active?S.dollarQuote:DOLLAR_SETTINGS.rows?.get(id)?.quote;
+    const currency=id==='local'?'ARS':companyQuote(id,results,quoteCutoff(),null)?.rateCurrency||saved?.currency||(active?singleProjection().currency:null);
+    const choice=saved?.currency===currency?saved:null;
+    const manual=manualDollarRate(choice,currency),erp=latestDollarQuote(result);
+    const details=erp&&result.quotes.find(row=>(row.rate??row.sell)===erp.rate&&quoteEffectiveDate(row.effectiveDate)===erp.effectiveDate);
+    const applied=currency==='USD'?1:manual??erp?.rate;
+    const editable=/^[A-Z]{3}$/.test(currency||'')&&currency!=='USD'&&(active||DOLLAR_SETTINGS.rows?.has(id));
+    const draft=DOLLAR_SETTINGS.drafts.get(id),source=draft?.source??(manual===null?'erp':'manual'),input=draft?.text??(choice?.rate?money(choice.rate):'');
+    const formId='dollarQuote-'+esc(id),companyLabel=esc(company.name),saving=DOLLAR_SETTINGS.saving.has(id);
+    const message=DOLLAR_SETTINGS.messages.get(id);
+    return `<tr data-dollar-company="${esc(id)}"><td>${esc(result?.countryCode||(id==='local'?'ARG':'–'))}</td><td>${companyLabel}${currency?' · '+esc(currency):''}</td>
+      <td>${result?.date?fd(result.date):'–'}</td><td>${erp?.effectiveDate?fd(erp.effectiveDate):'–'}</td>
+      <td>${money(erp?.rate)}</td><td>${money(details?.buy)}</td><td>${money(details?.sell)}</td>
+      <td>${editable?`<select form="${formId}" name="source" aria-label="Fuente de cotización de ${companyLabel}"${saving?' disabled':''}><option value="erp"${source==='erp'?' selected':''}>Finnegans</option><option value="manual"${source==='manual'?' selected':''}>Manual</option></select>`:'–'}</td>
+      <td>${editable?`<input form="${formId}" name="rate" class="num" inputmode="decimal" maxlength="28" style="width:115px" aria-label="Cotización manual de ${companyLabel} (${esc(currency)}/USD)" value="${esc(input)}"${saving||source!=='manual'?' disabled':''}>`:'–'}</td>
+      <td>${applied>0?`${money(applied)} ${esc(currency||'')}/USD · ${currency==='USD'?'Equivalencia':manual===null?'Finnegans':'Manual'}`:result?.error?esc(result.error):'Sin dato'}</td>
+      <td>${editable?`<form id="${formId}" data-dollar-quote="${esc(id)}" data-currency="${esc(currency)}"><button type="submit" class="btn" aria-label="Guardar cotización de ${companyLabel}"${saving?' disabled':''}>${saving?'Guardando…':'Guardar'}</button></form>`:''}
+      <span class="msg${message?.error?' err':''}" role="status" data-quote-message>${esc(message?.text||'')}</span></td></tr>`;
   }).join('');
-  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por país</h2><p class="sub">Finnegans se consulta hasta el ${fd(quoteCutoff())}. Se usa la última cotización informada para cada país hasta esa fecha.</p>
+  return `<div class="card" style="margin-bottom:16px"><h2>Cotización del dólar por empresa</h2><p class="sub">Finnegans se consulta hasta el ${fd(quoteCutoff())}. Elegí la fuente y guardá el cambio en la fila de cada empresa.</p>
     <button class="btn" type="button" id="finnegansFxFetch"${busy?' disabled':''}>${busy?'Consultando…':'Obtener cotizaciones por API'}</button>
+    ${DOLLAR_SETTINGS.error?'<button class="btn" type="button" id="retryDollarSettings">Releer cotizaciones guardadas</button>':''}
     <div class="msg${status.length?' err':''}" role="status">${status.map(message=>`<div>${esc(message)}</div>`).join('')}</div>
-    ${rows?`<div class="tblwrap"><table><thead><tr><th>País</th><th>Empresas</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización</th><th>Compra</th><th>Venta</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
-    ${/^[A-Z]{3}$/.test(currency||'')&&currency!=='USD'?`<form id="dollarQuoteForm" class="ftools" style="margin-top:12px">
-      <div class="fld"><label for="dollarQuoteSource">Cotización para ${esc(company?.name||'Argentina')}</label><select id="dollarQuoteSource"><option value="erp"${manual===null?' selected':''}>Usar Finnegans</option><option value="manual"${manual!==null?' selected':''}>Usar manual</option></select></div>
-      <div class="fld"><label for="dollarQuoteManual">Cotización manual (${esc(currency)}/USD)</label><input id="dollarQuoteManual" class="num" inputmode="decimal" maxlength="28" value="${choice?.rate?esc(quoteFormat.format(choice.rate)):''}"${manual===null?' disabled':''}></div>
-      <button class="btn" type="submit">Guardar cotización</button>
-      <span class="note" id="dollarQuoteApplied">${applied>0?`Aplicada: 1 USD = ${quoteFormat.format(applied)} ${esc(currency)} · ${manual!==null?'Manual':erp.effectiveDate?'Finnegans · '+fd(erp.effectiveDate):'Finnegans · Sin fecha de vigencia informada'}`:'Sin cotización aplicable al corte.'}</span>
-      <span class="msg" id="dollarQuoteMessage" role="status"></span>
-    </form>`:''}</div>`;
+    <div class="tblwrap"><table><thead><tr><th>País</th><th>Empresa</th><th>Fecha consultada</th><th>Vigencia informada</th><th>Cotización ERP</th><th>Compra</th><th>Venta</th><th>Fuente</th><th>Manual</th><th>Cotización aplicada</th><th>Acción</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 async function ensureFinnegansFx(){
   await Promise.allSettled([credentialsReady,sharedReady]);
@@ -2359,24 +2399,29 @@ function renderDat(){
   }
   if($('#testSharedConnection'))$('#testSharedConnection').onclick=testSharedConnection;
   if($('#finnegansFxFetch'))$('#finnegansFxFetch').onclick=loadFinnegansFx;
-  const quoteForm=$('#dollarQuoteForm');
-  if(quoteForm){
-    const source=$('#dollarQuoteSource'),input=$('#dollarQuoteManual');
-    source.onchange=()=>{input.disabled=source.value!=='manual';if(!input.disabled)input.focus()};
-    quoteForm.onsubmit=event=>{
+  if($('#retryDollarSettings'))$('#retryDollarSettings').onclick=loadDollarSettings;
+  if(AUTH.mode==='users'&&!DOLLAR_SETTINGS.rows&&!DOLLAR_SETTINGS.loading&&!DOLLAR_SETTINGS.error)void loadDollarSettings();
+  v.querySelectorAll('[data-dollar-quote]').forEach(form=>{
+    const id=form.dataset.dollarQuote,source=form.elements.source,input=form.elements.rate;
+    const remember=()=>DOLLAR_SETTINGS.drafts.set(id,{source:source.value,text:input.value});
+    source.onchange=()=>{remember();input.disabled=source.value!=='manual';if(!input.disabled)input.focus()};
+    input.oninput=remember;
+    form.onsubmit=async event=>{
       event.preventDefault();
-      const currency=AUTH.company?companyQuote(AUTH.company.id,undefined,quoteCutoff(),null)?.rateCurrency||singleProjection().currency:'ARS';
-      const text=input.value.trim(),valid=/^(?:(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,8})?|\d+\.\d{1,8})$/.test(text);
-      const rate=source.value==='manual'&&valid?num(text):S.dollarQuote?.currency===currency?S.dollarQuote.rate:null;
-      if(!currency||source.value==='manual'&&(!valid||!(rate>0)||rate>=1e12)){
-        $('#dollarQuoteMessage').textContent='Ingresá una cotización positiva válida.';
-        input.focus();return;
-      }
-      S.dollarQuote={source:source.value,rate:rate??null,currency};
-      CONS.key='';save();renderAll();
-      $('#dollarQuoteMessage').textContent='Cotización guardada.';
+      if(DOLLAR_SETTINGS.saving.has(id))return;
+      remember();
+      const currency=form.dataset.currency;
+      const choice=source.value,value=input.value.trim();
+      DOLLAR_SETTINGS.saving.add(id);DOLLAR_SETTINGS.messages.delete(id);
+      source.disabled=input.disabled=form.querySelector('button[type="submit"]').disabled=true;
+      try{
+        await saveDollarSettings(id,currency,choice,value);
+        DOLLAR_SETTINGS.drafts.delete(id);
+        DOLLAR_SETTINGS.messages.set(id,{text:'Cotización guardada.'});
+      }catch(error){DOLLAR_SETTINGS.messages.set(id,{text:error.message,error:true})}
+      finally{DOLLAR_SETTINGS.saving.delete(id);renderAll()}
     };
-  }
+  });
   if($('#workspaceSaveNow'))$('#workspaceSaveNow').onclick=()=>{WORKSPACE.dirty=true;flushWorkspaceSave()};
   if($('#workspaceSignOut'))$('#workspaceSignOut').onclick=()=>{try{sessionStorage.removeItem('cf-access-key-v1')}catch{}location.reload()};
   bindDateChangeTabs(v);

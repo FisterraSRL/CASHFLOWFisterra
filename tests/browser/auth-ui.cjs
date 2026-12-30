@@ -7,6 +7,7 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
   const second={id:'a0000000-0000-4000-8000-000000000002',code:'EMPRE02',name:'FISTERRA CHILE S.P.A.'};
   const user={id:'b0000000-0000-4000-8000-000000000001',name:'Administrador',email:'admin@example.com',role:'admin'};
   let revision=0,payload=null,quoteRequests=0,bankRequests=0;
+  const secondQuote={companyId:second.id,revision:0,quote:null};
   const server=http.createServer(async(req,res)=>{
     const json=(status,body,cookie)=>{res.writeHead(status,{'content-type':'application/json',...(cookie?{'set-cookie':cookie}:{})});res.end(JSON.stringify(body))};
     const logged=req.headers.cookie?.includes('cashflow_session=test-session'),noCompany=req.headers.cookie?.includes('cashflow_no_company=1');
@@ -16,6 +17,15 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
       if(body.action==='login')return body.email===user.email&&body.password==='correct long password'?json(200,{mode:'users',authenticated:true,user,company:noCompany?null:company,companies:noCompany?[]:[company,second]},'cashflow_session=test-session; HttpOnly; Path=/'):json(401,{error:'Email o contraseña incorrectos.'});
       if(body.action==='logout')return json(200,{authenticated:false},'cashflow_session=; Max-Age=0; Path=/');
       return json(400,{error:'Acción desconocida.'});
+    }
+    if(req.url==='/api/workspace?dollarQuotes'){
+      if(!logged)return json(401,{error:'Iniciá sesión.'});
+      if(req.method==='GET')return json(200,{companies:[{companyId:company.id,revision,quote:payload?.state.dollarQuote||null},secondQuote]});
+      let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);
+      assert.equal(body.companyId,second.id);
+      assert.equal(body.revision,secondQuote.revision);
+      secondQuote.revision++;secondQuote.quote=body.quote;
+      return json(200,secondQuote);
     }
     if(req.url==='/api/workspace'){
       if(!logged)return json(401,{error:'Iniciá sesión.'});
@@ -103,6 +113,14 @@ const {normalizeReport}=require('../../lib/finnegans-reports.cjs');
     await page.locator('#report-CLI-cuenta').fill('DEUDORES NUEVO');
     await page.waitForFunction(()=>WORKSPACE.revision>0&&WORKSPACE.dirty===false&&WORKSPACE.busy===false);
     assert.equal(payload.filters.CLI.cuenta,'DEUDORES NUEVO');
+    const chileQuote=page.getByLabel('Fuente de cotización de FISTERRA CHILE S.P.A.',{exact:true});
+    await chileQuote.selectOption('manual');
+    await page.getByLabel('Cotización manual de FISTERRA CHILE S.P.A. (CLP/USD)',{exact:true}).fill('17');
+    await page.getByRole('button',{name:'Guardar cotización de FISTERRA CHILE S.P.A.',exact:true}).click();
+    await page.getByText('Cotización guardada.',{exact:true}).waitFor();
+    assert.deepEqual(secondQuote.quote,{source:'manual',rate:17,currency:'CLP'});
+    assert.equal(await page.locator('#authSwitchCompany option:checked').innerText(),company.name);
+    assert.equal(await page.getByLabel('Fuente de cotización de FISTERRA SRL',{exact:true}).inputValue(),'erp');
     await page.locator('nav.tabs button[data-t="flu"]').click();
     await page.evaluate(()=>{
       S.data.CLI.rows=[{s:'CLI',id:'CLI-primary',company:AUTH.company.name,p:'Cliente moneda',cat:'Cobranza clientes',f:S.ref,m:3,c:'USD',principalAmount:170,secondaryAmount:2,doc:'Comprobante 1'}];
