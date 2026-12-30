@@ -353,7 +353,7 @@ button:disabled{cursor:not-allowed;opacity:.6}
  <div class="wrap top">
   <div class="brandbar">
     <span class="app-pill">CASHFLOW</span>
-    <span class="app-version" aria-label="Versión 1.0.73">v1.0.73</span>
+    <span class="app-version" aria-label="Versión 1.0.74">v1.0.74</span>
     <span class="company">FISTERRA</span>
     <div class="brand-logo"><!--FISTERRA_LOGO--></div>
     <button class="manual-trigger" id="manualOpen" type="button" aria-label="Abrir manual de uso" title="Manual de uso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5c-2.7-1.6-5.7-1.8-9-1v13c3.3-.8 6.3-.6 9 1 2.7-1.6 5.7-1.8 9-1v-13c-3.3-.8-6.3-.6-9 1Z"/><path d="M12 6.5v13"/></svg><span>Manual</span></button>
@@ -2086,9 +2086,12 @@ function batchSection(){
 async function refreshOtherCompanyReport(k,company,cutoff){
   const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},
     body:JSON.stringify({source:k,companyId:company.id,refreshCompany:true,...(k==='BCO'?{fecha:cutoff}:{})}),cache:'no-store',signal:AbortSignal.timeout(65000)});
-  const data=await response.json().catch(()=>null);
-  if(!response.ok||!['updated','empty'].includes(data?.status))throw new Error(data?.error||'No se pudo actualizar esta fuente.');
+  const data=await reportResponseData(response);
+  if(!response.ok||!['updated','empty'].includes(data?.status))return {status:'error',timedOut:response.status===504,message:data?.error||'No se pudo actualizar esta fuente.'};
   return {status:data.status,message:data.status==='empty'?'Sin registros. Se conservaron los datos anteriores.':`${data.count} registros guardados al ${fd(data.date)}.`};
+}
+function reportResponseData(response){
+  return response.json().catch(error=>{if(error.name==='TimeoutError'||error.name==='AbortError')throw error;return null});
 }
 async function flushReportWorkspace(){
   const deadline=Date.now()+30000;
@@ -2110,14 +2113,23 @@ async function updateAllApis(allCompanies=false){
     if(!sources.length)throw new Error('No hay fuentes API configuradas para actualizar.');
     if(!SHARED.enabled&&(!FAPI.clientId.trim()||!FAPI.clientSecret.trim()))throw new Error('Completá Client_ID y Client_Secret antes de actualizar las APIs.');
     API_BATCH.results=companies.flatMap(company=>sources.map(k=>({k,company,status:'pending',message:'Pendiente'})));
-    for(let i=0;i<API_BATCH.results.length;i++){
-      const result=API_BATCH.results[i];result.status='busy';result.message='Consultando…';
-      API_BATCH.message=`Actualizando ${i+1} de ${API_BATCH.results.length}: ${result.company?result.company.name+' · ':''}${SRC[result.k].n}.`;if(S.tab==='dat')renderDat();
+    const pending=[...API_BATCH.results];
+    for(let i=0;i<pending.length;i++){
+      const result=pending[i],retry=i>=API_BATCH.results.length;
+      result.status='busy';result.message=retry?'Reintentando por tiempo de espera…':'Consultando…';
+      const progress=retry?`Reintentando ${i+1-API_BATCH.results.length} de ${pending.length-API_BATCH.results.length}`:`Actualizando ${i+1} de ${API_BATCH.results.length}`;
+      API_BATCH.message=`${progress}: ${result.company?result.company.name+' · ':''}${SRC[result.k].n}.`;if(S.tab==='dat')renderDat();
+      let outcome;
       try{
-        const outcome=result.company&&result.company.id!==active.id?await refreshOtherCompanyReport(result.k,result.company,cutoff):await obtainReport(result.k,cutoff);
-        result.status=outcome?.status||'error';result.message=outcome?.message||REPORT_STATE[result.k].message||'No se pudo completar la consulta.';
-        if(outcome?.authFailed){for(const pending of API_BATCH.results.slice(i+1)){pending.status='skipped';pending.message='No se consultó porque falló la autenticación con Finnegans.'}break}
-      }catch(error){result.status='error';result.message=error.name==='TimeoutError'?'La consulta demoró demasiado. Volvé a intentar.':error instanceof TypeError?'No se pudo conectar con el servidor.':error.message}
+        outcome=result.company&&result.company.id!==active.id?await refreshOtherCompanyReport(result.k,result.company,cutoff):await obtainReport(result.k,cutoff);
+      }catch(error){
+        const timedOut=error.name==='TimeoutError'||error.name==='AbortError';
+        outcome={status:'error',timedOut,message:timedOut?'La consulta demoró demasiado.':error instanceof TypeError?'No se pudo conectar con el servidor.':error.message};
+      }
+      result.status=outcome?.status||'error';result.message=outcome?.message||REPORT_STATE[result.k].message||'No se pudo completar la consulta.';
+      if(outcome?.authFailed){for(const item of pending.slice(i+1)){item.status='skipped';item.message='No se consultó porque falló la autenticación con Finnegans.'}break}
+      if(retry)result.message+=' Se realizó un reintento automático.';
+      else if(allCompanies&&outcome?.timedOut){result.status='retry';result.message='Tiempo de espera agotado. Se reintentará al terminar el lote.';pending.push(result)}
     }
     const unsaved=AUTH.mode==='users'&&!await flushReportWorkspace();
     const updated=API_BATCH.results.filter(r=>r.status==='updated').length,empty=API_BATCH.results.filter(r=>r.status==='empty').length,errors=API_BATCH.results.filter(r=>r.status==='error').length,skipped=API_BATCH.results.filter(r=>r.status==='skipped').length;
@@ -2184,11 +2196,11 @@ async function obtainReport(k,cutoff=S.ref){
     filters.fecha=k==='BCO'?cutoff:reportToday();
     state.message=k==='BCO'?'Consultando saldo de bancos en Finnegans…':k==='EJC'?'Consultando análisis de cobranza en Finnegans…':k==='EJP'?'Consultando análisis de órdenes de pago en Finnegans…':k==='CHP'||k==='CHT'?'Consultando situación de '+SRC[k].n.toLowerCase()+' en Finnegans…':'Consultando composición de saldos en Finnegans…';if(S.tab==='dat')renderDat();
     const response=await fetch('/api/finnegans-report',{method:'POST',headers:{...workspaceHeaders(),'Content-Type':'application/json'},body:JSON.stringify(shared?{source:k,shared:true,...(k==='BCO'?{fecha:filters.fecha}:{})}:{source:k,access_token:token,filters}),cache:'no-store',signal:AbortSignal.timeout(shared?55000:35000)});
-    const data=await response.json().catch(()=>null);
+    const data=await reportResponseData(response);
     if(data?.diagnostics)state.diagnostics=data.diagnostics;
     if(!response.ok){
       if(response.status===401&&!shared){clearTimeout(FAPI.timer);FAPI.token='';FAPI.expiresAt=0;FAPI.message='Finnegans rechazó el token o los permisos. Obtené un token nuevo para reintentar.';FAPI.error=true}
-      throw new Error(data&&data.error||'No se pudo obtener el reporte. Se conservaron los datos anteriores.');
+      throw Object.assign(new Error(data?.error||'No se pudo obtener el reporte. Se conservaron los datos anteriores.'),{status:response.status});
     }
     if(!data||data.source!==k||data.date!==filters.fecha||!Array.isArray(data.rows))throw new Error('Respuesta de reporte no válida. Se conservaron los datos anteriores.');
     if(!data.rows.length){S.data[k].lastCheck={status:'empty',at:data.date,checkedAt:new Date().toISOString()};save();state.message='La consulta no devolvió registros. Se conservaron los datos actuales; usá Quitar si querés vaciar esta fuente.';return {status:'empty'}}
@@ -2201,7 +2213,7 @@ async function obtainReport(k,cutoff=S.ref){
     ensureDateChanges();prepareSourceReplacement(k);restorePendingDates(k,data.rows);S.data[k]={rows:data.rows,orig:'Finnegans · API',at:data.date,queriedAt:new Date().toISOString(),lastCheck:{status:'updated',at:data.date,checkedAt:new Date().toISOString()},filters:{...filters},warnings,...extra};CONS.key='';save();
     state.message=`${data.rows.length} registros cargados por API al ${fd(data.date)}.`+(warnings.length?' '+warnings.join(' '):'');
     return {status:'updated'};
-  }catch(error){S.data[k].lastCheck={status:'error',at:filters.fecha,checkedAt:new Date().toISOString()};save();state.error=true;state.message=error.name==='TimeoutError'||error.name==='AbortError'?'La consulta demoró demasiado. Se conservaron los datos anteriores.':error instanceof TypeError?'No se pudo conectar. Se conservaron los datos anteriores.':error.message;return {status:'error',authFailed:!tokenReady}}
+  }catch(error){const timeout=error.name==='TimeoutError'||error.name==='AbortError';S.data[k].lastCheck={status:'error',at:filters.fecha,checkedAt:new Date().toISOString()};save();state.error=true;state.message=timeout?'La consulta demoró demasiado. Se conservaron los datos anteriores.':error instanceof TypeError?'No se pudo conectar. Se conservaron los datos anteriores.':error.message;return {status:'error',authFailed:!tokenReady,timedOut:timeout||error.status===504}}
   finally{state.busy=false;renderAll()}
 }
 function apiSection(){

@@ -1,6 +1,6 @@
 # Manual de uso de Cashflow Fisterra
 
-**Versión de la aplicación:** 1.0.73
+**Versión de la aplicación:** 1.0.74
 
 **Fecha del manual:** 25 de noviembre de 2026
 
@@ -116,7 +116,7 @@ Cada fuente tiene su propia tarjeta. Las principales son **Saldo de bancos**, **
 
 - **Obtener por API:** consulta una fuente. Sus filtros se guardan por empresa; el código de empresa lo incorpora la aplicación según la empresa seleccionada.
 - **Actualizar APIs:** consulta consecutivamente las fuentes API configuradas. Al terminar, revisá el resultado individual y **Estado de los datos**. Una fuente fallida conserva los datos anteriores; el conjunto puede mezclar fechas.
-- **Actualizar APIs de todas las empresas:** consulta esas fuentes para cada empresa asignada a tu usuario con los filtros guardados de cada una. La empresa activa sigue seleccionada. El resultado identifica la empresa y la fuente de cada consulta.
+- **Actualizar APIs de todas las empresas:** consulta esas fuentes para cada empresa asignada a tu usuario con los filtros guardados de cada una. La empresa activa sigue seleccionada. Al terminar las consultas, se reintentan una sola vez las que agotaron el tiempo de espera. El resultado identifica la empresa, la fuente y los reintentos.
 - **Subir Excel:** carga la fuente desde un archivo compatible. **Quitar** elimina la carga de esa tarjeta; verificá la empresa actual antes de usarlo.
 - **Cotización del dólar por país:** pulsá **Obtener cotizaciones por API** para consultar Finnegans para todas las empresas activas asignadas a tu usuario. La consulta usa la fecha del día y agrupa las empresas que comparten país.
 - **Saldo de bancos:** muestra cuenta, banco, moneda y saldo. Consultalo de nuevo al cambiar la fecha de corte. La conciliación bancaria se verifica aparte.
